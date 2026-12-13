@@ -1,4 +1,4 @@
-/* Leads panel: shows the open tasks of the Todoist project "Leads", which Lead Finder
+/* Leads panel: shows the open tasks of the "Leads" section of the dashboard's Todoist project, which Lead Finder
    (C:\Users\jkkni\LeadFinder\scanner.py, daily at 7 AM) fills with CAD / 3D print / CNC job requests.
    Each lead task: content "[Title](https://post)", description
      **Lead Finder** · Score: 11
@@ -9,7 +9,8 @@
      Posted: 2026-12-12T07:00-05:00
      (blank line, then a snippet of the post)
    Dismiss closes the task. Make project adds a section to the dashboard's Todoist project, then closes the task.
-   Uses the token and project saved by index.html; the panel stays hidden without a token or a "Leads" project.
+   Uses the token and project saved by index.html; the panel stays hidden without a token or a "Leads" section.
+   index.html's take() leaves that section out of the project cards.
    All Todoist text is untrusted: escaped with esc(), and only https:// links are made. */
 (()=>{
 const API='https://api.todoist.com/api/v1', LEADS='Leads', DEFAULT_PROJECT='6RCV9m895gmfwxxr', POLL=5*60000, SHOW=6;
@@ -18,7 +19,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const token=()=>get('pd-todoist-token'), dashProject=()=>get('pd-todoist-project')||DEFAULT_PROJECT;
 const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
-let leads=[], leadsProject=null, all=false, busy=false;
+let leads=[], leadsSection=null, all=false, busy=false;
 
 async function T(path,opts={}){
   const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token(),...(opts.body?{'Content-Type':'application/json'}:{})}});
@@ -51,12 +52,10 @@ const ago=t=>{if(!t)return '';const d=Math.round((Date.now()-t)/864e5);return d<
 async function load(){
   if(busy||!token())return;busy=true;
   try{
-    if(!leadsProject){
-      const ps=await pages('/projects');
-      leadsProject=ps.find(p=>String(p.name||'').trim().toLowerCase()===LEADS.toLowerCase()&&!p.is_archived&&!p.is_deleted)||null;
-    }
-    if(leadsProject){
-      const ts=await pages('/tasks?project_id='+encodeURIComponent(leadsProject.id));
+    const ss=await pages('/sections?project_id='+encodeURIComponent(dashProject()));
+    leadsSection=ss.find(s=>String(s.name||'').trim().toLowerCase()===LEADS.toLowerCase()&&!s.is_archived&&!s.is_deleted)||null;
+    if(leadsSection){
+      const ts=await pages('/tasks?section_id='+encodeURIComponent(leadsSection.id));
       leads=ts.filter(t=>t&&!t.checked&&!t.is_deleted&&!t.parent_id).map(parse)
         .sort((a,b)=>b.score-a.score||(b.posted||b.added)-(a.posted||a.added));
       msg('');
@@ -79,10 +78,10 @@ function card(l){
 }
 function draw(){
   const box=$('#leads');if(!box)return;
-  box.hidden=!token()||!leadsProject;
+  box.hidden=!token()||!leadsSection;
   if(box.hidden)return;
   $('#ldn').textContent=leads.length?leads.length+' open':'';
-  $('#ldtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(leadsProject.id);
+  $('#ldtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(dashProject());
   const list=all?leads:leads.slice(0,SHOW);
   $('#ldlist').innerHTML=leads.length?list.map(card).join(''):'<li class="lde">No open leads. Lead Finder checks Craigslist and Freelancer every morning at 7.</li>';
   const more=$('#ldmore');more.hidden=leads.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${leads.length}`;
@@ -120,7 +119,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#ldmore')){all=!all;draw()}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
-window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token'){leadsProject=null;load()}});
-document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(()=>{leadsProject=null;load()},0)});
+window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load()});
+document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(load,0)});
 draw();load();setInterval(load,POLL);
 })();

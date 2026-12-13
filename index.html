@@ -384,7 +384,7 @@ const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.desc
 const task=(t,i)=>({id:String(t.id),content:String(t.content||''),sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
   priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:Number(t.child_order)||i});
 function take(rawSections,rawTasks){
-  sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId).map(sec);
+  sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId&&String(s.name||'').trim().toLowerCase()!=='leads').map(sec); // "Leads" is the Leads panel (leads.js), not a project
   tasksBy.clear();
   rawTasks.filter(t=>t&&t.id&&!t.checked&&!t.is_deleted&&String(t.project_id||projectId)===projectId).forEach((t,i)=>{
     const x=task(t,i);if(!x.sectionId)return;
