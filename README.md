@@ -1,26 +1,20 @@
 # Projects Dashboard
 
-A dashboard for personal projects, built on Todoist.
+**Live at https://jkknibbe99.github.io/projects-dashboard/**
 
-- **Todoist is the source of truth.** Each dashboard project is a Todoist project (kept under a parent project called "Projects Dashboard"). Its status, summary, tags, links and notes are stored at the top of the Todoist project's description, starting with `**Projects Dashboard**`. Tasks, priorities and due dates are ordinary Todoist tasks.
-- **Main copy:** a Claude artifact that reaches Todoist through your claude.ai Todoist connector.
-- **Local copy:** `index.html` served by `server.js` on this PC (double-click the desktop icon or `start-dashboard.cmd`). It talks to Todoist with your API token, so it keeps working if Claude is down.
-- **Backup:** `.github/workflows/backup-todoist.yml` runs every hour on GitHub, saves your Todoist data to `backup/todoist.json` and commits it when something changed. If Todoist is down, the local copy shows the newest backup, read-only.
+A dashboard for personal projects, built on Todoist and nothing else.
 
-## Setup
-
-1. Paste your Todoist API token (Todoist → Settings → Integrations → Developer) into `todoist-token.txt` in this folder. That file is never committed.
-2. Add the same token to GitHub as the `TODOIST_TOKEN` secret:
-   `gh secret set TODOIST_TOKEN` (it asks you to paste it).
-3. Run the backup once by hand: `gh workflow run backup-todoist.yml`, or use the Actions tab on GitHub.
+- Each project is a **section** of one Todoist project ("Side Projects" by default). Its status, summary, tags, links and notes are stored in the section's description, starting with `**Projects Dashboard**`. A section without that line shows as Active.
+- Each section's open tasks are the project's tasks, sorted by priority and then due date. Setting a project to **Done** archives the section.
+- The page calls the Todoist API straight from the browser. Each device asks once for your Todoist API token and keeps it in that browser only.
+- An hourly backup runs in the private repo [projects-dashboard-backup](https://github.com/jkknibbe99/projects-dashboard-backup). If Todoist is down, use **Open a backup file** on the page and pick `backup/todoist.json` from that repo.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The dashboard page (same file as the Claude artifact) |
-| `server.js` | Local server: talks to Todoist, falls back to the backup |
-| `start-dashboard.cmd` | Pulls the latest backup and starts the local copy |
-| `scripts/backup-todoist.mjs` | The backup script the GitHub Action runs |
-| `backup/todoist.json` | Your latest Todoist backup (written by the Action) |
-| `data/last-good.json` | The last data the local server got from Todoist (not committed) |
+| `index.html` | The whole app: HTML, CSS and JavaScript in one file |
+| `dashboard.ico` | Desktop shortcut icon |
+| `start-dashboard.cmd` | What the desktop icon runs: pulls the backup repo, then opens the site |
+
+Publishing: GitHub Pages serves `main` from the repository root. Push to `main` and the site updates in about a minute.

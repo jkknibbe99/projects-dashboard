@@ -1,8 +1,5 @@
 @echo off
-rem Starts the Projects Dashboard server (if it isn't already running) and opens it in your browser.
-cd /d "%~dp0"
-rem Fetch the latest hourly Todoist backup from GitHub (skipped quietly if offline).
-git pull --quiet --ff-only >nul 2>&1
-start "Projects Dashboard server - close to stop" /min node server.js
-timeout /t 1 /nobreak >nul
-start "" http://localhost:8080
+rem Opens the Projects Dashboard, after fetching the latest hourly Todoist backup
+rem (so it's on this PC if Todoist is ever down). Skipped quietly if offline.
+git -C "%~dp0..\projects-dashboard-backup" pull --quiet --ff-only >nul 2>&1
+start "" https://jkknibbe99.github.io/projects-dashboard/

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Projects Dashboard</title>
-<meta name="claude:search" content="A personal projects dashboard built on Todoist. Each project is a Todoist project with a status (active, paused, idea or done), summary, tags, links and notes; the dashboard shows its open tasks with priorities and due dates, the top task for every active project, and lets you complete or add tasks. Dark charcoal with teal accents and a light condensed typeface, like a project board or kanban-style tracker.">
+<meta name="description" content="Personal projects dashboard built on Todoist: each section of a Todoist project is a project, with status, summary, tags, links, notes and its open tasks.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Zain:wght@300;400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -130,12 +130,35 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   <h2>Up next</h2>
   <ul class="up" id="up"></ul>
 </div></div></section>
+<style>
+.setup{margin:24px 0}
+.setup form{display:grid;gap:14px;max-width:640px}
+.setup p{margin:0 0 14px;font-size:20px;color:var(--mute);max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.linkbtn{background:none;border:0;padding:0;min-height:44px;color:var(--ac);text-decoration:underline;text-underline-offset:4px;font-weight:400;font-size:inherit}
+.linkbtn:hover{color:#fff}
+</style>
 <main class="w">
+  <section class="panel setup" id="setup" hidden>
+    <h2>Connect Todoist</h2>
+    <p>Paste your Todoist API token. You’ll find it in Todoist under Settings → Integrations → Developer. It’s saved only in this browser on this device, and is sent only to Todoist.</p>
+    <form id="sform">
+      <label class="f">API token
+        <input id="stoken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your token">
+      </label>
+      <label class="f">Todoist project <small>The project whose sections are your dashboard projects. Paste its link or ID.</small>
+        <input id="sproject" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="row"><button type="submit" class="btn">Connect</button><button type="button" id="scancel">Cancel</button></div>
+      <div class="stat" id="smsg" role="status"></div>
+    </form>
+  </section>
   <div class="bar">
     <label class="vh" for="q">Search projects</label>
     <input id="q" type="search" placeholder="Search projects, tasks, tags">
     <label class="vh" for="sort">Sort</label>
     <select id="sort">
+      <option value="order">Todoist order</option>
       <option value="touched">Recently worked on</option>
       <option value="status">By status</option>
       <option value="name">By name</option>
@@ -146,8 +169,14 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   </div>
   <div class="grid" id="grid"></div>
   <section class="panel bk">
-    <h2>Backup</h2>
-    <p>Everything lives in Todoist: each project here is a Todoist project, and its details are kept at the top of that project’s description. A GitHub Action saves a copy of your Todoist every hour to your private repository. If Todoist ever goes down, open the copy on your PC from the desktop icon to see that backup.</p>
+    <h2>Todoist &amp; backup</h2>
+    <p>Each project here is a section of your Todoist project, and its details are kept in that section’s description. A GitHub Action saves a copy of your Todoist every hour to your private backup repository. If Todoist is ever down, open the newest backup file to see your projects read-only.</p>
+    <div class="bkb">
+      <label class="ghost" for="bfile" style="display:inline-flex;align-items:center;cursor:pointer;padding:2px 18px 0;border-radius:15px;min-height:44px;font-weight:700">Open a backup file</label>
+      <input type="file" id="bfile" accept=".json,application/json" class="vh">
+      <button type="button" class="ghost" id="blive" hidden>Back to live Todoist</button>
+      <button type="button" class="ghost" id="bset">Todoist settings</button>
+    </div>
     <p id="bkinfo"></p>
   </section>
 </main>
@@ -167,9 +196,6 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
           <input id="fblurb" autocomplete="off" placeholder="What is it?">
         </label>
       </div>
-      <label class="f" id="tdrow">Todoist project <small>Make a new one, or add a Todoist project you already have.</small>
-        <select id="ftd"></select>
-      </label>
       <div class="f" id="taskrow">
         <span>Tasks <a class="tdl" id="topen" target="_blank" rel="noopener">Open in Todoist ↗</a></span>
         <small>Tick to complete. Set dates, order and anything else in Todoist.</small>
@@ -193,7 +219,6 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       <div class="stat" id="fmsg" role="status"></div>
     </div>
     <div class="ft">
-      <button type="button" class="del" id="fdel">Remove from dashboard</button>
       <span class="sp"></span>
       <button type="button" id="fcancel">Cancel</button>
       <button type="submit" class="save" id="fsave">Save</button>
@@ -206,30 +231,35 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const API='https://api.todoist.com/api/v1';
+const DEFAULT_PROJECT='6RCV9m895gmfwxxr'; // "Side Projects" in Todoist
 const ORDER=['active','paused','idea','done'];
 const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Ideas',done:'Done'};
 const ONE={active:'Active',paused:'Paused',idea:'Idea',done:'Done'};
-const DAY=864e5, STALE=14, PKEY='hobby-projects-prefs-v1';
-const MARK='**Projects Dashboard**', ROOT_NAME='Projects Dashboard';
+const DAY=864e5, STALE=14, POLL=60000;
+const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs'};
+const MARK='**Projects Dashboard**';
 const PRI={p1:1,p2:2,p3:3,p4:4};
 
-let projects=[];            // every Todoist project: {id,name,description,archived,inbox}
-const tasksBy=new Map();    // Todoist project id -> open tasks
-const items=new Map();      // dashboard projects, built from the two above
-let api=null, loaded=false, readOnly=false, filter='all', query='', sort='touched';
-let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null;
+const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+let token=store.get(K.token), projectId=store.get(K.project)||DEFAULT_PROJECT;
+let sections=[];           // {id,name,description,archived,order,updated}
+const tasksBy=new Map();   // section id -> open tasks {id,content,priority,due,parentId,order}
+const items=new Map();     // dashboard projects
+let loaded=false, readOnly=false, backupMode=false, filter='all', query='', sort='order';
+let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null, pollT=null;
 
-try{const p=JSON.parse(localStorage.getItem(PKEY)||'{}');if(p.filter in CHIP)filter=p.filter;if(['touched','status','name','tasks'].includes(p.sort))sort=p.sort;}catch(e){}
+try{const p=JSON.parse(store.get(K.prefs)||'{}');if(p.filter in CHIP)filter=p.filter;if(['order','touched','status','name','tasks'].includes(p.sort))sort=p.sort}catch(e){}
 $('#sort').value=sort;
-const savePrefs=()=>{try{localStorage.setItem(PKEY,JSON.stringify({filter,sort}))}catch(e){}};
+const savePrefs=()=>store.set(K.prefs,JSON.stringify({filter,sort}));
 
-/* ---------- small helpers ---------- */
+/* ---------- helpers ---------- */
 const days=t=>{const a=new Date(t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);return Math.round((b-a)/DAY)};
 const ago=t=>{const d=days(t);if(d<=0)return 'today';if(d===1)return 'yesterday';if(d<30)return d+' days ago';if(d<365){const m=Math.round(d/30);return m+(m===1?' month ago':' months ago')}const y=Math.round(d/365);return y+(y===1?' year ago':' years ago')};
 const isStale=p=>p.status==='active'&&p.touched&&days(p.touched)>=STALE;
 const nextStep=p=>p.steps[0];
 const short=u=>u.replace(/^https?:\/\//,'').replace(/\/$/,'');
-const tdUrl=id=>'https://app.todoist.com/app/project/'+encodeURIComponent(id);
+const tdUrl=()=>'https://app.todoist.com/app/project/'+encodeURIComponent(projectId);
 const dueDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 function dueLabel(s){
   if(!s)return '';
@@ -240,10 +270,10 @@ function dueLabel(s){
 const priFlag=s=>s.pri&&s.pri!=='p4'?`<span class="pr ${s.pri}">${s.pri.toUpperCase()}</span>`:'';
 const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function setStat(msg,err){const s=$('#stat');s.textContent=msg;s.className='stat'+(err?' err':'')}
-function note(text,retry){$('#tdmsg').hidden=!text;$('#tdtext').textContent=text||'';$('#tdbtn').hidden=!retry;retryFn=retry||null}
+function note(text,retry,label){$('#tdmsg').hidden=!text;$('#tdtext').textContent=text||'';$('#tdbtn').hidden=!retry;$('#tdbtn').textContent=label||'Try again';retryFn=retry||null}
 $('#tdbtn').addEventListener('click',()=>{const f=retryFn;note('');if(f)f()});
 
-/* ---------- project details, kept at the top of the Todoist description ----------
+/* ---------- project details, kept in the Todoist section description ----------
 **Projects Dashboard** · Status: Active · Touched: 2026-12-13T04:05Z
 Summary: one line
 Tags: cnc, cad
@@ -251,7 +281,7 @@ Links:
 - Repo: https://github.com/...
 Notes:
 anything
-*/
+A section without that first line counts as Active, and its description becomes the notes. */
 function parseLink(l){
   const m=l.match(/(\S+:\/\/\S+|[^\s/]+\.[a-z]{2,}(\/\S*)?)$/i);
   if(!m)return {label:l.trim(),url:''};
@@ -261,8 +291,8 @@ function parseLink(l){
 const parseLinks=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(parseLink);
 function parseMeta(desc){
   const lines=String(desc||'').replace(/\r/g,'').split('\n');
-  if(!lines[0].trim().startsWith(MARK))return null;
   const m={status:'active',blurb:'',tags:[],links:[],notes:'',touched:0};
+  if(!lines[0].trim().startsWith(MARK)){m.notes=lines.join('\n').trim();return m}
   const st=lines[0].match(/Status:\s*([A-Za-z]+)/i);
   if(st){const s=st[1].toLowerCase().replace(/s$/,'');m.status=ORDER.includes(s)?s:'active'}
   const tc=lines[0].match(/Touched:\s*([0-9][0-9T:.\-]*Z?)/i);if(tc)m.touched=Date.parse(tc[1])||0;
@@ -289,116 +319,84 @@ function writeMeta(p){
   return out.join('\n');
 }
 
-/* ---------- turning Todoist data into dashboard projects ---------- */
-function stepsFor(pid){
-  return (tasksBy.get(pid)||[]).filter(t=>!t.parentId).map((t,i)=>({t,i}))
+/* ---------- Todoist API (called straight from this page with your token) ---------- */
+async function T(path,opts={}){
+  let r;
+  try{
+    r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,...(opts.body?{'Content-Type':'application/json'}:{})}});
+  }catch(e){throw {code:'down',message:'Todoist can’t be reached.'}}
+  if(r.status===401||r.status===403)throw {code:'auth',message:'Todoist didn’t accept the token, or it can’t see this project.'};
+  if(r.status===404)throw {code:'missing',message:'Todoist couldn’t find that.'};
+  if(r.status===429||r.status>=500)throw {code:'down',message:`Todoist is having trouble (${r.status}).`};
+  if(!r.ok)throw {code:'error',message:`Todoist answered ${r.status}.`};
+  return r.status===204?null:r.json().catch(()=>null);
+}
+async function pages(path){
+  const out=[];let cursor=null;
+  for(let i=0;i<25;i++){
+    const j=await T(path+(path.includes('?')?'&':'?')+'limit=200'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    out.push(...((j&&(j.results||j.sections))||[]));
+    cursor=j&&j.next_cursor;if(!cursor)break;
+  }
+  return out;
+}
+const post=(path,body)=>T(path,{method:'POST',body:JSON.stringify(body||{})});
+const todoist={
+  createSection:(name,description)=>post('/sections',{name,project_id:projectId,description}),
+  updateSection:(id,f)=>post('/sections/'+encodeURIComponent(id),f),
+  archive:(id,yes)=>post('/sections/'+encodeURIComponent(id)+(yes?'/archive':'/unarchive')),
+  addTask:(sectionId,content,priority)=>post('/tasks',{content,project_id:projectId,section_id:sectionId,priority:5-Number(priority.slice(1))}),
+  closeTask:id=>post('/tasks/'+encodeURIComponent(id)+'/close'),
+  reopenTask:id=>post('/tasks/'+encodeURIComponent(id)+'/reopen')
+};
+
+/* Todoist's own format (from the API or a backup file) -> what the page uses */
+const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.description||''),archived:!!s.is_archived,order:Number(s.section_order)||0,updated:Date.parse(s.updated_at||'')||0});
+const task=(t,i)=>({id:String(t.id),content:String(t.content||''),sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
+  priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:Number(t.child_order)||i});
+function take(rawSections,rawTasks){
+  sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId).map(sec);
+  tasksBy.clear();
+  rawTasks.filter(t=>t&&t.id&&!t.checked&&!t.is_deleted&&String(t.project_id||projectId)===projectId).forEach((t,i)=>{
+    const x=task(t,i);if(!x.sectionId)return;
+    if(!tasksBy.has(x.sectionId))tasksBy.set(x.sectionId,[]);tasksBy.get(x.sectionId).push(x);
+  });
+}
+
+let busy=false;
+async function refresh(){
+  if(!token||backupMode||busy)return;
+  busy=true;
+  try{
+    const [act,arc,tasks]=await Promise.all([pages('/sections?project_id='+encodeURIComponent(projectId)),pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),pages('/tasks?project_id='+encodeURIComponent(projectId))]);
+    const seen=new Set(act.map(s=>String(s.id)));
+    take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks);
+    loaded=true;readOnly=false;
+    setStat('Live from Todoist · updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}));note('');
+    rebuild();
+  }catch(e){
+    if(e.code==='auth'){loaded=true;showSetup(e.message);render()}
+    else if(e.code==='down'){setStat(loaded?'Showing what was last loaded':'Couldn’t load from Todoist',true);note(e.message+' If it stays down, open your newest backup file below.',refresh);if(!loaded){loaded=true;readOnly=true;render()}}
+    else{setStat('Couldn’t load from Todoist',true);note((e.message||'Something went wrong.')+' Check the project link in Todoist settings.',()=>showSetup())}
+  }
+  busy=false;
+}
+
+/* ---------- build dashboard projects ---------- */
+function stepsFor(id){
+  return (tasksBy.get(id)||[]).filter(t=>!t.parentId).map((t,i)=>({t,i}))
     .sort((a,b)=>(PRI[a.t.priority]||4)-(PRI[b.t.priority]||4)||(a.t.due||'9999').localeCompare(b.t.due||'9999')||(a.t.order-b.t.order)||a.i-b.i)
     .map(({t})=>({id:t.id,text:t.content,pri:PRI[t.priority]?t.priority:'p4',due:t.due||''}));
 }
 function rebuild(){
   items.clear();
-  for(const pr of projects){
-    const m=parseMeta(pr.description);if(!m)continue;
-    items.set(pr.id,{id:pr.id,name:pr.name,archived:pr.archived,...m,steps:stepsFor(pr.id)});
+  for(const s of sections){
+    const m=parseMeta(s.description);
+    if(s.archived)m.status='done';
+    items.set(s.id,{id:s.id,name:s.name,archived:s.archived,order:s.order,...m,touched:m.touched||s.updated,steps:stepsFor(s.id)});
   }
   render();
-  if(api&&api.watchTasks)api.watchTasks([...items.values()].filter(p=>!p.archived).map(p=>p.id));
   if(dlg.open&&draft&&!isNew){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
-}
-const rootProject=()=>projects.find(p=>p.name===ROOT_NAME&&!p.archived&&!parseMeta(p.description));
-
-/* ---------- Todoist through your claude.ai connector (the Claude artifact) ---------- */
-function connectorApi(mcp){
-  const S='Todoist';
-  const payloadOf=r=>{let p=r&&typeof r==='object'&&'payload' in r?r.payload:r;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p};
-  const call=async(tool,input)=>payloadOf(await mcp.callTool(S,tool,input));
-  const dueOf=t=>{const v=t.dueDate||t.due?.date||(typeof t.due==='string'?t.due:'')||'';return /^\d{4}-\d\d-\d\d/.test(v)?v.slice(0,10):''};
-  const watches=new Map();let stopProjects=null;
-  function failed(err,what){
-    const c=err&&err.code;
-    const doing=what?`Couldn’t ${what}. `:'';
-    if(c==='needs_reauth')note(doing+'Reconnect Todoist in claude.ai Settings → Connectors.');
-    else if(c==='server_not_connected'||c==='selection_required'||c==='server_not_found')note(doing+'Todoist isn’t connected. Check claude.ai Settings → Connectors.');
-    else if(c==='approval_required')note(doing+'This dashboard needs your OK to use Todoist.',()=>api.refresh(true));
-    else if(['not_in_manifest','blocked_by_policy','not_granted','capability_disabled','held_export'].includes(c))note('Todoist isn’t available to this dashboard here.');
-    else if(c==='tool_error')note(doing+(err.message||'Todoist reported a problem.'));
-    else note(doing+'Todoist didn’t answer. Trying again shortly.');
-    if(['needs_reauth','server_not_connected','not_in_manifest','blocked_by_policy','approval_required'].includes(c)&&!what){projects=[];tasksBy.clear();loaded=true;rebuild()}
-  }
-  const gotProjects=pl=>{
-    if(!pl||!Array.isArray(pl.projects))return;
-    projects=pl.projects.filter(p=>p&&p.id).map(p=>({id:String(p.id),name:String(p.name||''),description:String(p.description||''),archived:!!p.isArchived,inbox:!!p.inboxProject}));
-    if(!loaded){loaded=true;setStat('Live from Todoist')}
-    note('');
-    rebuild();
-  };
-  return {
-    start(){
-      stopProjects=mcp.watchTool(S,'find-projects',{archivedStatus:'all'},ev=>{if(ev.type==='data')gotProjects(payloadOf(ev.result));else failed(ev.error)},{refetchInterval:60000});
-    },
-    watchTasks(ids){
-      const want=new Set(ids);
-      for(const [id,stop] of watches)if(!want.has(id)){try{stop()}catch(e){}watches.delete(id);tasksBy.delete(id)}
-      for(const id of want)if(!watches.has(id)){
-        watches.set(id,mcp.watchTool(S,'find-tasks',{projectId:id,limit:100},ev=>{
-          if(ev.type!=='data'){failed(ev.error);return}
-          const pl=payloadOf(ev.result);if(!pl||!Array.isArray(pl.tasks))return;
-          tasksBy.set(id,pl.tasks.filter(t=>t&&t.id).map((t,i)=>({id:String(t.id),content:String(t.content||''),priority:PRI[t.priority]?t.priority:'p4',due:dueOf(t),parentId:t.parentId?String(t.parentId):null,order:Number(t.childOrder)||i})));
-          const p=items.get(id);if(p){p.steps=stepsFor(id);render();if(dlg.open&&draft&&draft.id===id){draft.steps=p.steps;drawSteps()}}
-        },{refetchInterval:60000}));
-      }
-    },
-    async refresh(){try{await mcp.invalidate(S)}catch(e){}},
-    async createProject(name,description,parentId){
-      const pl=await call('add-projects',{projects:[{name,description,color:'teal',...(parentId?{parentId}:{})}]});
-      const list=pl&&(pl.projects||pl.created||pl.results)||(Array.isArray(pl)?pl:[]);
-      let hit=Array.isArray(list)?list.find(x=>x&&x.id):null;
-      if(!hit){const s=await call('find-projects',{searchText:name});hit=(s&&s.projects||[]).find(x=>x.name===name&&(!description||String(x.description||'').startsWith(description.slice(0,20))))}
-      if(!hit)throw {code:'tool_error',message:'The Todoist project was made, but the dashboard couldn’t find it. It will appear after the next refresh.'};
-      return String(hit.id);
-    },
-    updateProject:(id,{name,description})=>call('update-projects',{projects:[{id,...(name!=null?{name}:{}),...(description!=null?{description}:{})}]}),
-    archive:(id,yes)=>call('project-management',{action:yes?'archive':'unarchive',projectId:id}),
-    addTask:(projectId,content,priority)=>call('add-tasks',{tasks:[{content,projectId,priority}]}),
-    closeTask:id=>call('complete-tasks',{ids:[id]}),
-    reopenTask:id=>call('uncomplete-tasks',{ids:[id]}),
-    failed
-  };
-}
-
-/* ---------- Todoist through the server on your PC (the local copy) ---------- */
-function serverApi(){
-  let timer=null;
-  async function poll(){
-    let d;
-    try{const r=await fetch('api/data',{cache:'no-store'});if(!r.ok)throw 0;d=await r.json()}
-    catch(e){note('Can’t reach the dashboard server on your PC. Is it still running?',poll);return}
-    projects=d.projects||[];
-    tasksBy.clear();for(const t of d.tasks||[]){if(!tasksBy.has(t.projectId))tasksBy.set(t.projectId,[]);tasksBy.get(t.projectId).push(t)}
-    loaded=true;
-    readOnly=d.source!=='todoist';
-    if(d.source==='todoist'){setStat('Live from Todoist · local copy on your PC');note('');$('#bkinfo').textContent=''}
-    else if(d.source==='backup'){setStat('Showing your backup · read-only',true);note(`${d.reason} Showing your backup from ${when(d.backupAt)}. Changes are off until Todoist is back.`,poll);$('#bkinfo').textContent='Backup from '+when(d.backupAt)+'.'}
-    else{setStat('No data yet',true);note(`${d.reason} There’s no backup on this PC yet either.`,poll)}
-    rebuild();
-  }
-  async function op(body){
-    const r=await fetch('api/op',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw {code:r.status===503?'offline':'tool_error',message:j.error||('The server answered '+r.status)};
-    return j;
-  }
-  return {
-    start(){poll();timer=setInterval(poll,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})},
-    refresh:poll,
-    async createProject(name,description,parentId){return (await op({op:'createProject',name,description,parentId})).id},
-    updateProject:(id,{name,description})=>op({op:'updateProject',id,name,description}),
-    archive:(id,yes)=>op({op:'archive',id,archived:yes}),
-    addTask:(projectId,content,priority)=>op({op:'addTask',projectId,content,priority}),
-    closeTask:id=>op({op:'closeTask',id}),
-    reopenTask:id=>op({op:'reopenTask',id}),
-    failed(err,what){note(`Couldn’t ${what||'do that'}. ${err&&err.message||''}`.trim())}
-  };
 }
 
 /* ---------- render ---------- */
@@ -407,12 +405,13 @@ function visible(){
   let list=[...items.values()].filter(p=>filter==='all'||p.status===filter);
   if(q)list=list.filter(p=>[p.name,p.blurb,p.notes,p.tags.join(' '),p.steps.map(s=>s.text).join(' ')].join(' ').toLowerCase().includes(q));
   const by={
+    order:(a,b)=>(a.archived-b.archived)||a.order-b.order,
     touched:(a,b)=>b.touched-a.touched,
     name:(a,b)=>a.name.localeCompare(b.name),
-    status:(a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||b.touched-a.touched,
-    tasks:(a,b)=>b.steps.length-a.steps.length||b.touched-a.touched
+    status:(a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||a.order-b.order,
+    tasks:(a,b)=>b.steps.length-a.steps.length||a.order-b.order
   };
-  return list.sort(by[sort]||by.touched);
+  return list.sort(by[sort]||by.order);
 }
 const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(s.text)}"${readOnly?' disabled':''}>`;
 function card(p){
@@ -421,7 +420,7 @@ function card(p){
     <div class="top"><span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
-    <div class="prog"><a class="tdl" href="${tdUrl(p.id)}" target="_blank" rel="noopener">Todoist ↗</a><span>${p.status==='done'?'':open+' open task'+(open===1?'':'s')}</span></div>
+    ${p.status==='done'&&!open?'':`<div class="prog"><span>${open} open task${open===1?'':'s'}</span></div>`}
     ${nx&&p.status!=='done'?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${esc(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
@@ -430,7 +429,8 @@ function card(p){
 function render(){
   const all=[...items.values()];
   const n=s=>all.filter(p=>p.status===s).length;
-  $('#new').disabled=!loaded||readOnly||!api;
+  $('#new').disabled=!loaded||readOnly||!token;
+  $('.nb').hidden=!token&&!backupMode;
   if(loaded){
     const a=n('active'),st=all.filter(isStale).length;
     $('#sub').textContent=all.length?`${a} on the go${st?`, ${st} gone quiet`:''} · ${all.length} project${all.length===1?'':'s'} in total`:'';
@@ -438,20 +438,57 @@ function render(){
   $('#chips').innerHTML=Object.keys(CHIP).map(k=>`<button class="chip hu" type="button" data-filter="${k}" aria-pressed="${filter===k}">${CHIP[k]}<b>${k==='all'?all.length:n(k)}</b></button>`).join('');
 
   const rank=p=>{const s=nextStep(p);return s?(+(s.pri||'p4')[1])*1e5+(s.due?Math.max(-9e4,Math.min(9e4,-days(dueDate(s.due).getTime()))):9e4):9e5};
-  const act=all.filter(p=>p.status==='active').sort((x,y)=>rank(x)-rank(y)||x.touched-y.touched);
+  const act=all.filter(p=>p.status==='active').sort((x,y)=>rank(x)-rank(y)||x.order-y.order);
   $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?act.map(p=>{
     const nx=nextStep(p),st=isStale(p);
-    const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?` · <em class="q">quiet for ${days(p.touched)} days</em>`:p.touched?' · touched '+ago(p.touched):''}${nx&&nx.due?' · '+dueLabel(nx.due):''}</small>`;
+    const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?` · <em class="q">quiet for ${days(p.touched)} days</em>`:''}${nx&&nx.due?' · '+dueLabel(nx.due):''}</small>`;
     return nx?`<li><label>${tick(p,nx)}</label><div><b>${priFlag(nx)}${esc(nx.text)}</b>${meta}</div></li>`
       :`<li><div><b>No open tasks</b>${meta}</div></li>`;
   }).join(''):`<li><p class="upe">Nothing active. Set a project to Active and its top task lands here.</p></li>`;
 
   const g=$('#grid');
+  if(!token&&!backupMode){g.innerHTML='';return}
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
-  if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Add a project to get started. It becomes a Todoist project.${readOnly||!api?'':'<br><button type="button" data-new>New project</button>'}</div>`;return}
+  if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" data-new>New project</button>'}</div>`;return}
   const list=visible();
   g.innerHTML=list.length?list.map(card).join(''):'<div class="empty"><b>Nothing here</b>No projects match this filter or search.</div>';
 }
+
+/* ---------- setup ---------- */
+function projectFrom(v){v=String(v||'').trim();const m=v.match(/project\/(?:[^/?#]*-)?([A-Za-z0-9]+)(?:[/?#]|$)/);return m?m[1]:v}
+function showSetup(msg){
+  $('#setup').hidden=false;$('#stoken').value='';$('#sproject').value=projectId;
+  $('#scancel').hidden=!token;$('#smsg').textContent=msg||'';$('#smsg').className='stat'+(msg?' err':'');
+  if(!msg)setStat('');
+  $('#stoken').focus();
+}
+$('#sform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const t=$('#stoken').value.trim();
+  if(!t&&!token){$('#smsg').textContent='Paste your token first.';$('#smsg').className='stat err';return}
+  if(t){token=t;store.set(K.token,t)}
+  projectId=projectFrom($('#sproject').value)||DEFAULT_PROJECT;store.set(K.project,projectId===DEFAULT_PROJECT?'':projectId);
+  $('#setup').hidden=true;loaded=false;items.clear();render();setStat('Connecting to Todoist…');refresh();
+});
+$('#scancel').addEventListener('click',()=>{$('#setup').hidden=true});
+$('#bset').addEventListener('click',()=>showSetup());
+
+/* ---------- backup viewer ---------- */
+$('#bfile').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());
+    if(!Array.isArray(j.sections)||!Array.isArray(j.items))throw 0;
+    backupMode=true;readOnly=true;
+    take(j.sections,j.items);loaded=true;rebuild();
+    const at=j.changed_at?when(j.changed_at):'an unknown time';
+    setStat('Showing a backup · read-only',true);
+    note(`This is your backup from ${at}. Changes are off while you’re viewing it.`,leaveBackup,'Back to live Todoist');
+    $('#blive').hidden=false;$('#bkinfo').textContent='Viewing '+f.name+'.';
+  }catch(err){toast('That file isn’t a Todoist backup from this dashboard.')}
+});
+function leaveBackup(){backupMode=false;readOnly=false;$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
+$('#blive').addEventListener('click',leaveBackup);
 
 /* ---------- dialog ---------- */
 const dlg=$('#dlg');
@@ -459,27 +496,19 @@ function fmsg(t,err){const m=$('#fmsg');m.textContent=t||'';m.className='stat'+(
 function openDlg(id){
   if(!loaded)return;
   const p=id&&items.get(id);
-  if(!p&&(readOnly||!api))return;
+  if(!p&&readOnly)return;
   isNew=!p;
-  draft=p?structuredClone(p):{id:'',name:'',status:'active',blurb:'',notes:'',tags:[],links:[],steps:[],touched:0};
+  draft=p?structuredClone(p):{id:'',name:'',status:'active',blurb:'',notes:'',tags:[],links:[],steps:[],touched:0,archived:false};
   $('#fname').value=draft.name;$('#fstatus').value=draft.status;$('#fblurb').value=draft.blurb;
   $('#ftags').value=draft.tags.join(', ');
   $('#flinks').value=draft.links.map(l=>l.url?(l.label&&l.label!==short(l.url)?l.label+' '+l.url:l.url):l.label).join('\n');
   $('#fnotes').value=draft.notes;$('#fadd').value='';$('#fpri').value='p4';fmsg('');
-  $('#fdel').hidden=isNew||readOnly;$('#fsave').hidden=readOnly;
-  $('#tdrow').hidden=!isNew;$('#taskrow').hidden=isNew;
-  if(isNew){
-    const taken=new Set(items.keys()),root=rootProject();
-    const others=projects.filter(x=>!x.archived&&!x.inbox&&!taken.has(x.id)&&(!root||x.id!==root.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    $('#ftd').innerHTML='<option value="">Create a new Todoist project</option>'+others.map(x=>`<option value="${esc(x.id)}">Add: ${esc(x.name)}</option>`).join('');
-  }else $('#topen').href=tdUrl(draft.id);
-  $('#fadd').disabled=$('#fpri').disabled=readOnly;
-  for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]):not(#fadd),.db textarea,.db select:not(#fpri)'))el.readOnly=el.disabled=readOnly;
+  $('#fsave').hidden=readOnly;$('#taskrow').hidden=isNew;$('#topen').href=tdUrl();
+  for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.id==='fadd'||el.id==='fpri')&&draft.archived;
   drawSteps();
   dlg.showModal();
   if(isNew)$('#fname').focus();
 }
-$('#ftd').addEventListener('change',e=>{const pr=projects.find(x=>x.id===e.target.value);if(pr&&!$('#fname').value.trim())$('#fname').value=pr.name});
 function drawSteps(){
   $('#fsteps').innerHTML=draft.steps.length?draft.steps.map(s=>`<li class="ro"><label>${tick(draft,s)}</label><span>${priFlag(s)}${esc(s.text)} ${dueLabel(s.due)}</span></li>`).join('')
     :'<li class="ro"><span>No open tasks.</span></li>';
@@ -487,9 +516,9 @@ function drawSteps(){
 $('#fadd').addEventListener('keydown',async e=>{
   if(e.key!=='Enter')return;e.preventDefault();
   const v=e.target.value.trim();if(!v||!draft||isNew||readOnly)return;
-  const inp=e.target,pid=draft.id;inp.disabled=true;
-  try{await api.addTask(pid,v,$('#fpri').value);inp.value='';$('#fpri').value='p4';touch(pid);await api.refresh()}
-  catch(err){api.failed(err,'add that task')}
+  const inp=e.target,sid=draft.id;inp.disabled=true;
+  try{await todoist.addTask(sid,v,$('#fpri').value);inp.value='';$('#fpri').value='p4';touch(sid);await refresh()}
+  catch(err){fmsg('Couldn’t add that task: '+(err.message||'please try again'),true)}
   inp.disabled=false;inp.focus();
 });
 $('#form').addEventListener('submit',async e=>{
@@ -502,65 +531,38 @@ $('#form').addEventListener('submit',async e=>{
   $('#fsave').disabled=true;fmsg('Saving to Todoist…');
   try{
     if(isNew){
-      const existing=$('#ftd').value;
-      if(existing){
-        const pr=projects.find(x=>x.id===existing);
-        if(pr&&pr.description.trim()&&!p.notes.trim())p.notes=pr.description.trim();
-        await api.updateProject(existing,{name:name!==(pr&&pr.name)?name:undefined,description:writeMeta(p)});
-        p.id=existing;
-      }else{
-        let root=rootProject();
-        let parent=root?root.id:null;
-        if(!parent){try{parent=await api.createProject(ROOT_NAME,'Holds the projects on your Projects Dashboard.',null)}catch(err){parent=null}}
-        p.id=await api.createProject(name,writeMeta(p),parent);
-      }
-      if(p.status==='done')await api.archive(p.id,true);
+      const s=await todoist.createSection(name,writeMeta(p));
+      if(p.status==='done'&&s&&s.id)await todoist.archive(s.id,true);
     }else{
-      await api.updateProject(p.id,{name:name!==before.name?name:undefined,description:writeMeta(p)});
-      if((p.status==='done')!==(before.archived))await api.archive(p.id,p.status==='done');
+      await todoist.updateSection(p.id,{...(name!==before.name?{name}:{}),description:writeMeta(p)});
+      if((p.status==='done')!==before.archived)await todoist.archive(p.id,p.status==='done');
     }
-    const pr=projects.find(x=>x.id===p.id);
-    if(pr){pr.description=writeMeta(p);pr.name=name;pr.archived=p.status==='done'}
-    else projects.push({id:p.id,name,description:writeMeta(p),archived:p.status==='done',inbox:false});
-    rebuild();dlg.close();api.refresh();
-  }catch(err){fmsg('Couldn’t save to Todoist: '+(err&&err.message||'please try again'),true)}
+    dlg.close();await refresh();
+  }catch(err){fmsg('Couldn’t save to Todoist: '+(err.message||'please try again'),true)}
   $('#fsave').disabled=false;
 });
 $('#fcancel').addEventListener('click',()=>dlg.close());
-$('#fdel').addEventListener('click',async()=>{
-  const p=items.get(draft.id);if(!p||readOnly)return;
-  const pr=projects.find(x=>x.id===p.id);const old=pr?pr.description:writeMeta(p);
-  try{
-    await api.updateProject(p.id,{description:p.notes.trim()});
-    if(pr)pr.description=p.notes.trim();
-    rebuild();dlg.close();
-    toast(`Removed “${p.name}” from the dashboard. It’s still in Todoist.`,async()=>{try{await api.updateProject(p.id,{description:old});const q=projects.find(x=>x.id===p.id);if(q)q.description=old;rebuild();api.refresh()}catch(err){api.failed(err,'undo that')}});
-    api.refresh();
-  }catch(err){fmsg('Couldn’t update Todoist: '+(err&&err.message||'please try again'),true)}
-});
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 
-/* "Touched" is saved in the description; refresh it at most once an hour */
-async function touch(pid){
-  const p=items.get(pid);if(!p||readOnly||Date.now()-p.touched<36e5)return;
-  const cp={...p,touched:Date.now()};
-  try{await api.updateProject(pid,{description:writeMeta(cp)});const pr=projects.find(x=>x.id===pid);if(pr)pr.description=writeMeta(cp);rebuild()}catch(e){}
+/* "Touched" lives in the description; refresh it at most once an hour */
+async function touch(id){
+  const p=items.get(id);if(!p||readOnly||Date.now()-p.touched<36e5)return;
+  try{await todoist.updateSection(id,{description:writeMeta({...p,touched:Date.now()})})}catch(e){}
 }
 
 /* ---------- completing tasks ---------- */
 document.addEventListener('change',async e=>{
   const c=e.target;if(!c.dataset||!c.dataset.step)return;
-  if(readOnly||!api){c.checked=false;return}
-  const pid=c.dataset.pid,id=c.dataset.step;
-  const list=tasksBy.get(pid)||[];const t=list.find(x=>x.id===id);if(!t)return;
-  tasksBy.set(pid,list.filter(x=>x.id!==id));
-  const p=items.get(pid);if(p){p.steps=stepsFor(pid);render();if(dlg.open&&draft&&draft.id===pid){draft.steps=p.steps;drawSteps()}}
+  if(readOnly){c.checked=false;return}
+  const sid=c.dataset.pid,id=c.dataset.step;
+  const list=tasksBy.get(sid)||[];const t=list.find(x=>x.id===id);if(!t)return;
+  tasksBy.set(sid,list.filter(x=>x.id!==id));rebuild();
   try{
-    await api.closeTask(id);
-    toast('Completed: '+t.content,async()=>{try{await api.reopenTask(id);await api.refresh()}catch(err){api.failed(err,'reopen that task')}});
-    touch(pid);
-  }catch(err){api.failed(err,'complete that task')}
-  api.refresh();
+    await todoist.closeTask(id);
+    toast('Completed: '+t.content,async()=>{try{await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
+    touch(sid);
+  }catch(err){note('Couldn’t complete that task. '+(err.message||''))}
+  refresh();
 });
 
 /* ---------- toast ---------- */
@@ -574,7 +576,7 @@ $('#tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toa
 document.addEventListener('click',e=>{
   const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;savePrefs();render();return}
   if(e.target.closest('[data-new]')){openDlg();return}
-  if(e.target.closest('a,input,label'))return;
+  if(e.target.closest('a,input,label,#setup'))return;
   const o=e.target.closest('[data-open]');if(o)openDlg(o.dataset.open);
 });
 document.addEventListener('keydown',e=>{
@@ -584,25 +586,12 @@ document.addEventListener('keydown',e=>{
 $('#new').addEventListener('click',()=>openDlg());
 $('#q').addEventListener('input',e=>{query=e.target.value;render()});
 $('#sort').addEventListener('change',e=>{sort=e.target.value;savePrefs();render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 
 /* ---------- start ---------- */
 render();
-const slow=setTimeout(()=>{if(!loaded)setStat('Still connecting to Todoist…',true)},10000);
-(async()=>{
-  if(window.claude){
-    let m=null;
-    try{m=await window.claude.use('mcp')}catch(e){m=null}
-    clearTimeout(slow);
-    if(!m){loaded=true;readOnly=true;note('Todoist isn’t available here. Open this dashboard in Claude while signed in.');render();return}
-    api=connectorApi(m);api.start();return;
-  }
-  const r=await fetch('api/data',{method:'HEAD'}).catch(()=>null);
-  clearTimeout(slow);
-  if(r&&r.status!==404){api=serverApi();api.start();return}
-  loaded=true;readOnly=true;
-  note('Open this dashboard from claude.ai, or start the copy on your PC with the desktop icon.');
-  render();
-})();
+if(token){setStat('Connecting to Todoist…');refresh()}else{loaded=false;showSetup();$('#sub').textContent=''}
+pollT=setInterval(refresh,POLL);
 setInterval(render,36e5);
 }
 </script>
