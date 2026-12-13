@@ -1,0 +1,126 @@
+/* Leads panel: shows the open tasks of the Todoist project "Leads", which Lead Finder
+   (C:\Users\jkkni\LeadFinder\scanner.py, daily at 7 AM) fills with CAD / 3D print / CNC job requests.
+   Each lead task: content "[Title](https://post)", description
+     **Lead Finder** · Score: 11
+     Source: Freelancer.com
+     Where: $250-750 USD fixed | 12 bids
+     Why: cad: cad, stl | mentions pay
+     URL: https://...
+     Posted: 2026-12-12T07:00-05:00
+     (blank line, then a snippet of the post)
+   Dismiss closes the task. Make project adds a section to the dashboard's Todoist project, then closes the task.
+   Uses the token and project saved by index.html; the panel stays hidden without a token or a "Leads" project.
+   All Todoist text is untrusted: escaped with esc(), and only https:// links are made. */
+(()=>{
+const API='https://api.todoist.com/api/v1', LEADS='Leads', DEFAULT_PROJECT='6RCV9m895gmfwxxr', POLL=5*60000, SHOW=6;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const token=()=>get('pd-todoist-token'), dashProject=()=>get('pd-todoist-project')||DEFAULT_PROJECT;
+const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+let leads=[], leadsProject=null, all=false, busy=false;
+
+async function T(path,opts={}){
+  const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token(),...(opts.body?{'Content-Type':'application/json'}:{})}});
+  if(!r.ok)throw new Error('Todoist answered '+r.status+'.');
+  return r.status===204?null:r.json().catch(()=>null);
+}
+async function pages(path){
+  const out=[];let cursor=null;
+  for(let i=0;i<10;i++){
+    const j=await T(path+(path.includes('?')?'&':'?')+'limit=200'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    out.push(...((j&&j.results)||[]));cursor=j&&j.next_cursor;if(!cursor)break;
+  }
+  return out;
+}
+const post=(path,body)=>T(path,{method:'POST',body:JSON.stringify(body||{})});
+
+/* Todoist task -> lead */
+function parse(t){
+  const c=String(t.content||''), d=String(t.description||'').replace(/\r/g,'');
+  const m=c.match(/^\[(.*)\]\((\S+)\)$/s);
+  const f=k=>{const x=d.match(new RegExp('^'+k+':[ \\t]*(.*)$','im'));return x?x[1].trim():''};
+  const head=d.split('\n')[0], sc=head.match(/Score:\s*(\d+)/i);
+  const blank=d.indexOf('\n\n');
+  return {id:String(t.id), title:m?m[1]:c, url:https(m?m[2]:f('URL'))||https(f('URL')),
+    score:sc?+sc[1]:0, source:f('Source'), where:f('Where'), why:f('Why'), posted:Date.parse(f('Posted'))||0,
+    added:Date.parse(t.added_at||'')||0, snippet:blank>=0?d.slice(blank+2).trim():'', fromFinder:head.includes('**Lead Finder**')};
+}
+const ago=t=>{if(!t)return '';const d=Math.round((Date.now()-t)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
+
+async function load(){
+  if(busy||!token())return;busy=true;
+  try{
+    if(!leadsProject){
+      const ps=await pages('/projects');
+      leadsProject=ps.find(p=>String(p.name||'').trim().toLowerCase()===LEADS.toLowerCase()&&!p.is_archived&&!p.is_deleted)||null;
+    }
+    if(leadsProject){
+      const ts=await pages('/tasks?project_id='+encodeURIComponent(leadsProject.id));
+      leads=ts.filter(t=>t&&!t.checked&&!t.is_deleted&&!t.parent_id).map(parse)
+        .sort((a,b)=>b.score-a.score||(b.posted||b.added)-(a.posted||a.added));
+      msg('');
+    }
+  }catch(e){msg('Couldn’t load leads from Todoist. '+(e.message||''),true)}
+  busy=false;draw();
+}
+
+function card(l){
+  const meta=[l.source,l.where].filter(Boolean).map(esc).join(' · ');
+  const when=l.posted?'posted '+ago(l.posted):l.added?'found '+ago(l.added):'';
+  return `<li class="ld">
+    <div class="ldt"><span class="lds" title="Fit score">${l.score||'–'}</span>
+      <b>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>`:esc(l.title)}</b></div>
+    ${meta?`<small>${meta}${when?' · '+esc(when):''}</small>`:when?`<small>${esc(when)}</small>`:''}
+    ${l.why?`<div class="tags">${l.why.split('|').map(s=>s.trim()).filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}</div>`:''}
+    ${l.snippet?`<p class="ldp">${esc(l.snippet.length>220?l.snippet.slice(0,220)+'…':l.snippet)}</p>`:''}
+    <div class="lda"><button type="button" class="ghost" data-lead-proj="${esc(l.id)}">Make project</button><button type="button" class="ldx" data-lead-x="${esc(l.id)}">Dismiss</button></div>
+  </li>`;
+}
+function draw(){
+  const box=$('#leads');if(!box)return;
+  box.hidden=!token()||!leadsProject;
+  if(box.hidden)return;
+  $('#ldn').textContent=leads.length?leads.length+' open':'';
+  $('#ldtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(leadsProject.id);
+  const list=all?leads:leads.slice(0,SHOW);
+  $('#ldlist').innerHTML=leads.length?list.map(card).join(''):'<li class="lde">No open leads. Lead Finder checks Craigslist and Freelancer every morning at 7.</li>';
+  const more=$('#ldmore');more.hidden=leads.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${leads.length}`;
+}
+function msg(t,err){const m=$('#ldmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
+
+/* a dashboard project from a lead, in the format index.html's parseMeta() reads */
+function projectDescription(l){
+  const out=[`**Projects Dashboard** · Status: Idea · Touched: ${new Date().toISOString().slice(0,16)}Z`];
+  const sum=[l.source,l.where].filter(Boolean).join(' · ').replace(/\n/g,' ');
+  if(sum)out.push('Summary: Lead from '+sum);
+  out.push('Tags: lead');
+  if(l.url)out.push('Links:','- Post: '+l.url);
+  const notes=[l.why&&'Lead Finder: '+l.why,l.snippet].filter(Boolean).join('\n\n');
+  if(notes)out.push('Notes:',notes);
+  return out.join('\n');
+}
+
+async function act(id,make){
+  const l=leads.find(x=>x.id===id);if(!l)return;
+  const btns=[...document.querySelectorAll(`[data-lead-x="${CSS.escape(id)}"],[data-lead-proj="${CSS.escape(id)}"]`)];
+  btns.forEach(b=>b.disabled=true);
+  try{
+    if(make)await post('/sections',{name:l.title.slice(0,120),project_id:dashProject(),description:projectDescription(l)});
+    await post('/tasks/'+encodeURIComponent(id)+'/close');
+    leads=leads.filter(x=>x.id!==id);draw();
+    if(make){msg('Added “'+l.title+'” to your projects as an Idea.');window.dispatchEvent(new Event('pd:refresh'))}
+    else msg('Dismissed “'+l.title+'”.');
+  }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
+}
+
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-lead-x]');if(x){act(x.dataset.leadX,false);return}
+  const p=e.target.closest('[data-lead-proj]');if(p){act(p.dataset.leadProj,true);return}
+  if(e.target.closest('#ldmore')){all=!all;draw()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token'){leadsProject=null;load()}});
+document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(()=>{leadsProject=null;load()},0)});
+draw();load();setInterval(load,POLL);
+})();

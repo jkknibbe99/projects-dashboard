@@ -130,6 +130,35 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   <h2>Up next</h2>
   <ul class="up" id="up"></ul>
 </div></div></section>
+<!-- Leads panel: CAD / 3D print / CNC job leads from Lead Finder, via the Todoist project "Leads". Logic in leads.js. -->
+<style>
+#leads{padding:18px 0 6px}
+#leads h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+#leads h2 small{font-size:18px;font-weight:400;color:var(--mute)}
+#leads h2 .tdl{font-size:18px;margin-left:auto}
+.ldl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+.ld{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:15px;padding:14px 16px}
+.ldt{display:flex;gap:12px;align-items:flex-start}
+.ldt b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
+.ldt a{text-decoration:none}
+.lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--ac);color:#fff}
+.ld small{font-size:17px;color:var(--mute)}
+.ld .tags span{font-size:15px}
+.ldp{margin:0;font-size:17px;color:var(--mute);overflow-wrap:anywhere}
+.lda{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.lda button{font-size:17px;min-height:40px}
+.ldx{color:var(--mute)}.ldx:hover{color:#fff}
+.lde{color:var(--mute)}
+#ldmore{margin-top:12px}
+#leads[hidden]{display:none}
+</style>
+<section id="leads" hidden><div class="w"><div class="panel">
+  <h2>Leads <small id="ldn"></small><a class="tdl" id="ldtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
+  <ul class="ldl" id="ldlist"></ul>
+  <button type="button" class="ghost" id="ldmore" hidden></button>
+  <div class="stat" id="ldmsg" role="status"></div>
+</div></div></section>
+<script src="leads.js" defer></script>
 <style>
 .setup{margin:24px 0}
 .setup form{display:grid;gap:14px;max-width:640px}
@@ -587,6 +616,7 @@ $('#new').addEventListener('click',()=>openDlg());
 $('#q').addEventListener('input',e=>{query=e.target.value;render()});
 $('#sort').addEventListener('change',e=>{sort=e.target.value;savePrefs();render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('pd:refresh',refresh); // leads.js asks for this after adding a project
 
 /* ---------- start ---------- */
 render();
