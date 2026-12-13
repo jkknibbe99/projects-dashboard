@@ -1,0 +1,38 @@
+name: Back up Todoist
+
+on:
+  schedule:
+    - cron: '23 * * * *' # every hour, at 23 minutes past
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup-todoist
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download Todoist data
+        run: node scripts/backup-todoist.mjs
+        env:
+          TODOIST_TOKEN: ${{ secrets.TODOIST_TOKEN }}
+      - name: Commit the backup if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "Todoist backup $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
