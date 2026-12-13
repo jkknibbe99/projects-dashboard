@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset=".09" stop-color="#1a1a1a"/><stop offset=".96" stop-color="#0b3b31"/></linearGradient></defs>
+<rect x="4" y="4" width="92" height="92" rx="20" fill="url(#g)"/>
+<rect x="18" y="22" width="16" height="16" rx="4" fill="#17967a"/>
+<polyline points="21.8,30.3 24.9,33.4 30.4,26.9" fill="none" stroke="#f2f5f4" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="41" y="26.5" width="41" height="7" rx="3.5" fill="#a9bdb7" opacity="0.55"/>
+<rect x="18" y="43" width="16" height="16" rx="4" fill="#17967a"/>
+<polyline points="21.8,51.3 24.9,54.4 30.4,47.9" fill="none" stroke="#f2f5f4" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="41" y="47.5" width="41" height="7" rx="3.5" fill="#a9bdb7" opacity="0.55"/>
+<rect x="19.4" y="65.4" width="13.2" height="13.2" rx="3" fill="none" stroke="#17967a" stroke-width="2.8"/>
+<rect x="41" y="68.5" width="41" height="7" rx="3.5" fill="#f2f5f4"/>
+</svg>
