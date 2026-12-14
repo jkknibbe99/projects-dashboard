@@ -201,6 +201,8 @@ async function merge(){
 
 /* ---------- drag to reorder (pointer events work for mouse, pen and touch) ---------- */
 const listEl=()=>$('#idlist');
+/* on a laptop the list sits in index.html's side column, which scrolls on its own: auto-scroll that while dragging */
+const scroller=()=>{const s=listEl().closest('.side');return s&&s.scrollHeight>s.clientHeight&&/auto|scroll/.test(getComputedStyle(s).overflowY)?s:null};
 const rowsNow=()=>[...listEl().querySelectorAll('.idi')];
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.idh');if(!h||h.disabled||e.button>0||ro||legacy.length)return;
@@ -215,7 +217,8 @@ document.addEventListener('pointermove',e=>{
   const next=rowsNow().filter(r=>r!==drag.li).find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2});
   if(next){if(drag.li.nextElementSibling!==next)list.insertBefore(drag.li,next)}
   else{const last=rowsNow().pop();if(last!==drag.li)last.after(drag.li)}
-  if(y<50)scrollBy(0,-12);else if(y>innerHeight-50)scrollBy(0,12);
+  const sc=scroller(),top=sc?sc.getBoundingClientRect().top:0,bot=sc?sc.getBoundingClientRect().bottom:innerHeight;
+  if(y<top+50)(sc||window).scrollBy(0,-12);else if(y>bot-50)(sc||window).scrollBy(0,12);
 },{passive:false});
 function drop(){
   if(!drag)return;

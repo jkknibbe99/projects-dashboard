@@ -183,6 +183,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#ldmore')){all=!all;draw()}
 });
 document.getElementById('ldmaybe')?.addEventListener('toggle',fit);
+document.addEventListener('pd:panel',fit); // index.html opened or closed a side panel
 {let r=0;window.addEventListener('resize',()=>{cancelAnimationFrame(r);r=requestAnimationFrame(fit)})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load()});
