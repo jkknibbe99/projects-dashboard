@@ -91,7 +91,10 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--acf);color:#fff}
 .ld small{font-size:17px;color:var(--mute)}
 .ld .tags span{font-size:15px}
-.ldp{margin:0;font-size:17px;color:var(--mute);overflow-wrap:anywhere}
+.ldsum p{margin:0;font-size:18px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.ldsum p.open{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
+.ldsum .ldmo{min-height:44px;margin-bottom:-10px;padding:2px 0 0;font-size:16px;color:var(--ac)}
+.ldsum .ldmo[hidden]{display:none}
 .lda{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .lda button{font-size:17px;min-height:44px}
 .lde{color:var(--mute)}
