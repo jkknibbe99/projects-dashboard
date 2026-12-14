@@ -1,6 +1,6 @@
 # Projects Dashboard: notes for coding agents
 
-- **The whole app is `index.html`.** It's static, with no build step, no dependencies and no backend. GitHub Pages serves `main` from the repo root, so pushing to `main` deploys it (live at https://jkknibbe99.github.io/projects-dashboard/).
+- **The whole app is `index.html`.** It's static, with no build step, no dependencies and no backend. It is self-hosted on the owner's laptop (later a Raspberry Pi) and reached over Tailscale; see the README, "Run it locally over Tailscale". GitHub Pages is off, and pushing to `main` deploys nothing. Keep every path relative so the app works from any origin, and never commit tailnet names or IPs.
 - **This repo is public.** Never commit tokens, Todoist data or backups. Backups live in the private sibling repo `../projects-dashboard-backup`, whose GitHub Action saves the whole Todoist account to `backup/todoist.json` every hour.
 - **Data model:** Todoist is the only store.
   - Dashboard project = a section of the Todoist project `DEFAULT_PROJECT` (`6RCV9m895gmfwxxr`, "Side Projects"). The viewer can change it in Todoist settings on the page (saved in localStorage).
