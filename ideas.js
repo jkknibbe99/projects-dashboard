@@ -16,7 +16,8 @@
    All Todoist text is untrusted: it's escaped with esc(), and only http:// and https:// links are made. */
 (()=>{
 const api=window.pdApi; if(!api)return;
-const MAIN='Project ideas', TIERS=['$$$','$$','$'], SHOW=8;
+const MAIN='Project ideas', TIERS=['$$$','$$','$'], LIKES=['👍👍👍','👍👍','👍'], PRESETS=[...TIERS,...LIKES], SHOW=8;
+const LIKE_LABEL={'👍👍👍':'Interest: high (3/3)','👍👍':'Interest: medium (2/3)','👍':'Interest: low (1/3)'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const M=()=>window.pdMd||{html:(s,o)=>esc(s),text:s=>String(s??'')}; // markdown helper from index.html
@@ -24,17 +25,22 @@ const webUrl=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 const post=api.post;
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const tierOfName=n=>{const m=String(n||'').trim().match(/^\$+/);return m?TIERS[3-Math.min(3,m[0].length)]:''};
-const tierRank=t=>t?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
+const tierRank=t=>TIERS.includes(t)?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
+const likeRank=t=>LIKES.includes(t)?3-LIKES.indexOf(t):0; // 👍👍👍 3, 👍👍 2, 👍 1, none 0
+const tagClass=(tag,base)=>TIERS.includes(tag)?`${base} tier t${tierRank(tag)}`:LIKES.includes(tag)?`${base} tier like t${likeRank(tag)}`:base;
 function allTags(x){
   const raw=[...(x.labels||[]),...(x.legacy&&x.tier?[x.tier]:[])];
-  const tiers=[],rest=[],seen=new Set();
+  const tiers=[],likes=[],rest=[],seen=new Set();
   for(const s of raw){
     const t=String(s||'').trim();if(!t)continue;
     const k=t.toLowerCase();if(seen.has(k))continue;seen.add(k);
-    if(TIERS.includes(t))tiers.push(t);else rest.push(t);
+    if(TIERS.includes(t))tiers.push(t);
+    else if(LIKES.includes(t))likes.push(t);
+    else rest.push(t);
   }
   tiers.sort((a,b)=>TIERS.indexOf(a)-TIERS.indexOf(b));
-  return [...tiers,...rest];
+  likes.sort((a,b)=>LIKES.indexOf(a)-LIKES.indexOf(b));
+  return [...tiers,...likes,...rest];
 }
 function parseTags(str){
   const out=[],seen=new Set();
@@ -83,7 +89,7 @@ const pill=(t,tip)=>`<span class="tier t${tierRank(t)}"${tip?` title="${tip}"`:'
 function activeTag(){
   const ql=query.trim().toLowerCase();
   if(!ql)return '';
-  if(/^\${1,3}$/.test(ql))return ql;
+  if(PRESETS.includes(ql))return ql;
   if(ql.startsWith('#'))return ql.slice(1).trim();
   if(ql.startsWith('tag:'))return ql.slice(4).trim();
   return '';
@@ -100,7 +106,7 @@ function row(x){
     <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}</b>
       ${meta?`<small>${meta}</small>`:''}
       ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}
-      ${tags.length?`<div class="idtags">${tags.map(tag=>`<button type="button" class="idtag${TIERS.includes(tag)?' tier t'+tierRank(tag):''}" data-idea-tag="${esc(tag)}" aria-pressed="${isTagFilter(tag)}" title="Filter by tag: ${esc(tag)}">${esc(tag)}</button>`).join('')}</div>`:''}</div>
+      ${tags.length?`<div class="idtags">${tags.map(tag=>`<button type="button" class="${tagClass(tag,'idtag')}" data-idea-tag="${esc(tag)}" aria-pressed="${isTagFilter(tag)}" title="Filter by tag: ${esc(tag)}">${esc(tag)}</button>`).join('')}</div>`:''}</div>
     ${ro?'':`<div class="ida"><button type="button" class="ghost ided" data-idea-edit="${esc(x.id)}" aria-label="Edit ${esc(plain(x.content))}" title="Edit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
   </li>`;
 }
@@ -121,11 +127,11 @@ function drawMerge(){
 }
 function matches(x,ql){
   const tags=allTags(x).map(t=>t.toLowerCase());
-  if(/^\${1,3}$/.test(ql))return tags.includes(ql);
+  if(PRESETS.includes(ql))return tags.includes(ql);
   if(ql.startsWith('#')||ql.startsWith('tag:')){
     const needle=(ql.startsWith('#')?ql.slice(1):ql.slice(4)).trim();
     if(!needle)return true;
-    if(/^\${1,3}$/.test(needle))return tags.includes(needle);
+    if(PRESETS.includes(needle))return tags.includes(needle);
     return tags.some(t=>t.includes(needle));
   }
   return [plain(x.content),x.desc,...allTags(x),x.legacy?x.legacy.name:''].join(' ').toLowerCase().includes(ql);
@@ -220,7 +226,7 @@ function customTagSuggestions(){
   const counts=new Map();
   for(const x of ideas){
     for(const t of allTags(x)){
-      if(TIERS.includes(t))continue;
+      if(PRESETS.includes(t))continue;
       const k=t.toLowerCase();
       const cur=counts.get(k);
       if(cur)cur.count++;else counts.set(k,{tag:t,count:1});
@@ -235,23 +241,30 @@ function syncPicks(){
 }
 function renderPicks(){
   const box=$('#idpicks');if(!box)return;
-  const chips=[...TIERS,...customTagSuggestions()];
-  box.innerHTML=chips.map(tag=>`<button type="button" class="idpick${TIERS.includes(tag)?' tier t'+tierRank(tag):''}" data-id-pick="${esc(tag)}" aria-pressed="false">${esc(tag)}</button>`).join('');
+  const custom=customTagSuggestions();
+  const chip=tag=>{
+    const tip=LIKE_LABEL[tag];
+    const attrs=tip?` aria-label="${esc(tip)}" title="${esc(tip)}"`:'';
+    return `<button type="button" class="${tagClass(tag,'idpick')}" data-id-pick="${esc(tag)}" aria-pressed="false"${attrs}>${esc(tag)}</button>`;
+  };
+  const sep='<span class="idsep" aria-hidden="true"></span>';
+  box.innerHTML=TIERS.map(chip).join('')+sep+LIKES.map(chip).join('')+(custom.length?sep+custom.map(chip).join(''):'');
   syncPicks();
 }
 function togglePick(tag){
   const cur=parseTags($('#idtags').value);
-  let next;
+  let tiers=cur.filter(t=>TIERS.includes(t));
+  let likes=cur.filter(t=>LIKES.includes(t));
+  const rest=cur.filter(t=>!PRESETS.includes(t));
   if(TIERS.includes(tag)){
-    const had=cur.includes(tag);
-    const rest=cur.filter(t=>!TIERS.includes(t));
-    next=had?rest:[tag,...rest];
+    tiers=tiers.includes(tag)?[]:[tag];
+  }else if(LIKES.includes(tag)){
+    likes=likes.includes(tag)?[]:[tag];
   }else{
-    const idx=cur.findIndex(t=>t.toLowerCase()===tag.toLowerCase());
-    if(idx>=0)cur.splice(idx,1);else cur.push(tag);
-    next=cur;
+    const idx=rest.findIndex(t=>t.toLowerCase()===tag.toLowerCase());
+    if(idx>=0)rest.splice(idx,1);else rest.push(tag);
   }
-  $('#idtags').value=next.join(', ');
+  $('#idtags').value=[...tiers,...likes,...rest].join(', ');
   syncPicks();
 }
 function openAdd(){
@@ -445,7 +458,7 @@ document.addEventListener('click',e=>{
   const tg=e.target.closest('[data-idea-tag]');
   if(tg){
     const tag=tg.dataset.ideaTag;
-    query=isTagFilter(tag)?'':(TIERS.includes(tag)?tag:'#'+tag);
+    query=isTagFilter(tag)?'':(PRESETS.includes(tag)?tag:'#'+tag);
     const inp=$('#idq');if(inp)inp.value=query;
     draw();return;
   }
