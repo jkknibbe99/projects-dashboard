@@ -194,6 +194,13 @@ h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;over
 .track i{display:block;height:100%}
 .track .p1{background:var(--warn)}.track .p2{background:var(--amber)}.track .p3{background:var(--ac)}.track .p4{background:#4d6b63}
 .nx input{margin-top:3px}
+/* Reorder (logic in reorder.js): a grip at the top left of each card, only in the unfiltered Custom order view */
+.rh{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-10px 0 -10px -12px;padding:0;border:0;border-radius:12px;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.rh .grip{width:10px;height:16px;background:radial-gradient(circle,currentColor 1.6px,transparent 2.1px) 0 0/5px 5.33px} /* 2 x 3 dots, like the ideas grip */
+.rh+.pill{margin-right:auto}
+.card.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
+.card.drag .rh{cursor:grabbing;background:rgba(23,150,122,.18);color:var(--act)}
+.grid.rdrag .card{transform:none}
 .nx{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:20px;padding:10px;margin:-6px -10px;border-radius:10px;cursor:pointer}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{font-size:16px;font-weight:400;border:1px solid var(--ac);color:var(--act);padding:1px 12px 0;border-radius:999px}
 .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:19px;overflow-wrap:anywhere}
@@ -255,6 +262,8 @@ dialog:focus-visible{outline:none}
   .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
   .nx:hover{background:rgba(23,150,122,.12)}
   .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
+  .rh:hover{background:rgba(23,150,122,.12);color:var(--act)}
+  .grid.rdrag .card:hover{transform:none}.grid.rdrag .card:not(.drag):hover{box-shadow:none;border-color:var(--edge)}
 }
 /* Laptops: two columns, the side panels in a sticky column that scrolls on its own */
 @media(min-width:1100px){
@@ -329,7 +338,7 @@ dialog:focus-visible{outline:none}
     <div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
     <label class="vh" for="sort">Sort</label>
     <select id="sort">
-      <option value="order">Todoist order</option>
+      <option value="order">Custom order</option>
       <option value="touched">Recently worked on</option>
       <option value="status">By status</option>
       <option value="name">By name</option>
@@ -388,6 +397,7 @@ dialog:focus-visible{outline:none}
   </div>
 </section>
 <script src="ideas.js" defer></script>
+<script src="reorder.js" defer></script>
 </aside>
 </div>
 
@@ -600,7 +610,10 @@ const todoist={
   reopenTask:id=>post('/tasks/'+encodeURIComponent(id)+'/reopen')
 };
 /* shared with ideas.js (loaded after this script) */
-const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u),refresh:()=>refresh(),last:null};
+const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u),refresh:()=>refresh(),last:null,
+  /* for reorder.js */
+  canReorder:()=>canReorder(),dragging:false,saving:0,
+  setOrder:m=>{for(const s of sections)if(m.has(s.id))s.order=m.get(s.id);rebuild()}};
 
 /* Todoist's own format (from the API or a backup file) -> what the page uses */
 const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.description||''),archived:!!s.is_archived,order:Number(s.section_order)||0,updated:Date.parse(s.updated_at||'')||0});
@@ -619,10 +632,11 @@ function take(rawSections,rawTasks){
 
 let busy=false;
 async function refresh(){
-  if(!token||backupMode||busy)return;
+  if(!token||backupMode||busy||pdApi.dragging||pdApi.saving)return;
   busy=true;
   try{
     const [act,arc,tasks]=await Promise.all([pages('/sections?project_id='+encodeURIComponent(projectId)),pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),pages('/tasks?project_id='+encodeURIComponent(projectId))]);
+    if(pdApi.dragging||pdApi.saving){busy=false;return} // a card is moving: this may be the old order; reorder.js refreshes when its saves are done
     const seen=new Set(act.map(s=>String(s.id)));
     take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks);
     loaded=true;readOnly=false;authBad=false;failed=false;
@@ -674,6 +688,8 @@ function visible(){
   };
   return list.sort(by[sort]||by.order);
 }
+/* drag to reorder (reorder.js): only where the cards on screen are all the open projects, in Todoist's order */
+const canReorder=()=>loaded&&!readOnly&&!backupMode&&!authBad&&sort==='order'&&filter==='all'&&!query.trim();
 const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(mdText(s.text))}"${readOnly?' disabled':''}>`;
 /* open tasks as a bar split by priority; its length is relative to the busiest project */
 function prog(p){
@@ -685,7 +701,7 @@ function prog(p){
 function card(p){
   const nx=nextStep(p),st=isStale(p),open=p.steps.length;
   return `<article class="card ${p.status}" data-open="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)}">
-    <div class="top"><span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
+    <div class="top">${canReorder()?`<button type="button" class="rh" data-reorder="${esc(p.id)}" aria-label="Move ${esc(p.name)}. Drag, or press the arrow keys, to change its place"><span class="grip" aria-hidden="true"></span></button>`:''}<span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
     ${gone(p.status)&&!open?'':prog(p)}
@@ -721,13 +737,16 @@ function render(){
       :`<li><div><b>No open tasks</b>${meta}</div></li>`;
   }).join(''):`<li><p class="upe">Nothing active. Set a project to Active and its top task lands here.</p></li>`;
 
+  if(pdApi.dragging)return; // reorder.js is moving a card; it redraws on drop
   const g=$('#grid');
   if(off){g.innerHTML='';return}
   if(bad){g.innerHTML='<div class="empty"><b>Couldn’t load your projects</b>Todoist didn’t answer. See the message above, or open your newest backup file below.</div>';return}
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
   if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" class="btn" data-new>New project</button>'}</div>`;return}
   const list=visible();
+  const fr=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#grid .rh'); // keep keyboard focus on a grip across redraws
   g.innerHTML=list.length?list.map(card).join(''):`<div class="empty"><b>Nothing here</b>${filter==='archived'?'No archived projects. Archive one from its edit dialog to hide it from the dashboard.':'No projects match this filter or search.'+(filter==='all'&&all.length?' Done and Archived projects have their own filters.':'')}</div>`;
+  if(fr){const f=g.querySelector(`.rh[data-reorder="${CSS.escape(fr.dataset.reorder)}"]`);if(f)f.focus()}
 }
 
 /* ---------- setup ---------- */
@@ -914,7 +933,7 @@ panels();
 document.addEventListener('click',e=>{
   const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;savePrefs();render();return}
   if(e.target.closest('[data-new]')){openDlg();return}
-  if(e.target.closest('a,input,label,#setup'))return;
+  if(e.target.closest('a,input,label,#setup,.rh'))return;
   const o=e.target.closest('[data-open]');if(o)openDlg(o.dataset.open);
 });
 document.addEventListener('keydown',e=>{
