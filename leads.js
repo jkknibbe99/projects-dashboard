@@ -123,7 +123,7 @@ async function act(id,make){
     if(make)await post('/sections',{name:l.title.slice(0,120),project_id:dashProject(),description:projectDescription(l)});
     await post('/tasks/'+encodeURIComponent(id)+'/close');
     leads=leads.filter(x=>x.id!==id);draw();
-    if(make){msg('Added “'+l.title+'” to your projects as an Idea.');window.dispatchEvent(new Event('pd:refresh'))}
+    if(make){msg('Added “'+l.title+'” to your projects as Planning.');window.dispatchEvent(new Event('pd:refresh'))}
     else toast('Dismissed “'+l.title+'”.',()=>undismiss(l));
   }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
 }

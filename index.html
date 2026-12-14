@@ -57,7 +57,7 @@ h1{font-size:clamp(44px,9vw,80px);line-height:1;font-weight:700;margin:0;padding
 .chip[aria-pressed=true]{color:#fff;font-weight:700}
 
 /* ---------- panels and sections ---------- */
-.nb,#leads{padding:calc(var(--gap)/2) 0}
+.nb,#leads,#ideas{padding:calc(var(--gap)/2) 0}
 .nb{padding-top:var(--gap)}
 .panel{background:var(--panel);border:1px solid var(--edge);border-radius:20px;padding:24px 26px}
 h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;padding-bottom:6px;border-bottom:2px solid var(--ac)}
@@ -101,6 +101,34 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 #ldmaybe summary::-webkit-details-marker{display:none}
 #ldmaybe summary small{font-size:18px;font-weight:400;color:var(--mute)}
 #ldmaybe .ldl{margin-top:8px}
+
+/* Project ideas (logic in ideas.js): one ranked list, dragged into order by the handle */
+#ideas h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+#ideas h2 small{font-size:18px;font-weight:400;color:var(--mute)}
+#ideas h2 .tdl{font-size:18px;margin-left:auto}
+#ideas[hidden]{display:none}
+.idl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.idi{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:12px 16px 12px 10px}
+.idi.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
+.idh{flex:none;min-width:44px;min-height:44px;padding:2px 6px 0;border-radius:12px;font-size:17px;color:var(--ac);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.idh::before{content:'⋮⋮';font-size:14px;letter-spacing:-3px;color:var(--mute);margin-bottom:2px}
+.idh:disabled{cursor:default}.idh:disabled::before{content:none}
+.idi.drag .idh{cursor:grabbing}
+.idb{flex:1;display:grid;gap:4px}
+.idb b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
+.idb b a{text-decoration:none}
+.idb small{font-size:17px;color:var(--mute)}
+.tier{display:inline-block;font-size:15px;font-weight:700;padding:1px 10px 0;border-radius:999px;border:1px solid var(--amber);color:var(--amber);margin-left:8px;vertical-align:2px}
+.ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none}
+.ida button{font-size:17px;min-height:40px}
+.ida select{width:auto;min-height:40px;font-size:17px;padding:4px 10px 2px}
+.idadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.idadd input{flex:1 1 240px;width:auto}.idadd select{width:auto;flex:none}
+.idmig{margin-bottom:14px;padding:14px 16px;border:1px dashed var(--ac);border-radius:15px;display:grid;gap:10px}
+.idmig p{margin:0;color:var(--mute)}
+.idmig ol{margin:0;padding-left:24px;font-size:18px;max-height:340px;overflow:auto}
+.idmig ol small{color:var(--mute)}
+#idmore{margin-top:14px}
 
 /* Setup */
 .setup{margin:var(--gap) 0 0}
@@ -190,6 +218,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   .row2{grid-template-columns:minmax(0,1fr)}
   #q,#sort{flex:1 1 100%;width:100%}
   #leads h2 .tdl{margin-left:0;flex-basis:100%}
+  #ideas h2 .tdl{margin-left:0;flex-basis:100%}
+  .idi{flex-wrap:wrap;padding:12px 12px 12px 6px;gap:8px 10px}.ida{flex-basis:100%;padding-left:6px}
   .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
   .card{padding:18px 16px}
 }
@@ -202,7 +232,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .pre span{width:44px;height:44px;border-radius:50%;border:3px solid rgba(23,150,122,.2);border-top-color:var(--ac);animation:pdspin .9s linear infinite}
 @keyframes pdspin{to{transform:rotate(360deg)}}
 .pd-loading .pre{display:flex}
-.pd-loading :is(#chips,.nb,#leads,main){display:none!important}
+.pd-loading :is(#chips,.nb,#leads,#ideas,main){display:none!important}
 @media(prefers-reduced-motion:reduce){.pre span{animation:none;border-color:var(--ac);opacity:.6}}
 </style>
 <script>try{if(localStorage.getItem('pd-todoist-token'))document.documentElement.classList.add('pd-loading')}catch(e){}</script>
@@ -231,6 +261,20 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div class="stat" id="ldmsg" role="status"></div>
 </div></div></section>
 <script src="leads.js" defer></script>
+<!-- Project ideas panel: open tasks of the "Project ideas" section of the dashboard project, in your own drag order. Logic in ideas.js. -->
+<section id="ideas" hidden><div class="w"><div class="panel">
+  <h2>Project ideas <small id="idn"></small><a class="tdl" id="idtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
+  <div id="idmig"></div>
+  <ol class="idl" id="idlist"></ol>
+  <button type="button" class="ghost" id="idmore" hidden></button>
+  <form class="idadd" id="idadd">
+    <label class="vh" for="idtext">New idea</label><input id="idtext" placeholder="Add an idea" autocomplete="off">
+    <label class="vh" for="idtier">Money tier</label><select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
+    <button type="submit" class="ghost">Add</button>
+  </form>
+  <div class="stat" id="idmsg" role="status"></div>
+</div></div></section>
+<script src="ideas.js" defer></script>
 <main class="w">
   <section class="panel setup" id="setup" hidden>
     <h2>Connect Todoist</h2>
@@ -283,7 +327,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div class="db">
       <div class="row2">
         <label class="f">Status
-          <select id="fstatus"><option value="active">Active</option><option value="paused">Paused</option><option value="idea">Idea</option><option value="done">Done</option></select>
+          <select id="fstatus"><option value="active">Active</option><option value="paused">Paused</option><option value="idea">Planning</option><option value="done">Done</option></select>
         </label>
         <label class="f">One-line description
           <input id="fblurb" autocomplete="off" placeholder="What is it?">
@@ -327,12 +371,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const API='https://api.todoist.com/api/v1';
 const DEFAULT_PROJECT='6RCV9m895gmfwxxr'; // "Side Projects" in Todoist
 const ORDER=['active','paused','idea','done'];
-const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Ideas',done:'Done'};
-const ONE={active:'Active',paused:'Paused',idea:'Idea',done:'Done'};
+const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Planning',done:'Done'};
+const ONE={active:'Active',paused:'Paused',idea:'Planning',done:'Done'}; // what the page shows
+const SAVED={active:'Active',paused:'Paused',idea:'Idea',done:'Done'}; // what's written to Todoist: "Idea" is shown as Planning (unstarted ideas live in the Project ideas panel)
 const DAY=864e5, STALE=14, POLL=60000, UPN=6;
 const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs'};
 const MARK='**Projects Dashboard**';
 const PRI={p1:1,p2:2,p3:3,p4:4};
+/* "Project ideas" (and the older "$$$ …", "$$ …", "$ …" idea sections) belong to the Project ideas panel (ideas.js), not the project cards */
+const ideaKind=n=>{n=String(n||'').trim();return /^project ideas?$/i.test(n)?'main':/^\$+(\s|$)/.test(n)?'legacy':''};
 
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let token=store.get(K.token), projectId=store.get(K.project)||DEFAULT_PROJECT;
@@ -388,7 +435,7 @@ function parseMeta(desc){
   const m={status:'active',blurb:'',tags:[],links:[],notes:'',touched:0};
   if(!lines[0].trim().startsWith(MARK)){m.notes=lines.join('\n').trim();return m}
   const st=lines[0].match(/Status:\s*([A-Za-z]+)/i);
-  if(st){const s=st[1].toLowerCase().replace(/s$/,'');m.status=ORDER.includes(s)?s:'active'}
+  if(st){const s=st[1].toLowerCase().replace(/s$/,'');m.status=s==='planning'?'idea':ORDER.includes(s)?s:'active'}
   const tc=lines[0].match(/Touched:\s*([0-9][0-9T:.\-]*Z?)/i);if(tc)m.touched=Date.parse(tc[1])||0;
   let sec=null;const notes=[];
   for(const l of lines.slice(1)){
@@ -405,7 +452,7 @@ function parseMeta(desc){
   return m;
 }
 function writeMeta(p){
-  const out=[`${MARK} · Status: ${ONE[p.status]} · Touched: ${new Date(p.touched||Date.now()).toISOString().slice(0,16)}Z`];
+  const out=[`${MARK} · Status: ${SAVED[p.status]} · Touched: ${new Date(p.touched||Date.now()).toISOString().slice(0,16)}Z`];
   if(p.blurb)out.push('Summary: '+p.blurb.replace(/\n/g,' '));
   if(p.tags.length)out.push('Tags: '+p.tags.join(', '));
   if(p.links.length){out.push('Links:');for(const l of p.links)out.push('- '+(l.url?(l.label&&l.label!==short(l.url)?l.label+': '+l.url:l.url):l.label))}
@@ -417,7 +464,7 @@ function writeMeta(p){
 async function T(path,opts={}){
   let r;
   try{
-    r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,...(opts.body?{'Content-Type':'application/json'}:{})}});
+    r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,...(typeof opts.body==='string'?{'Content-Type':'application/json'}:{})}});
   }catch(e){throw {code:'down',message:'Todoist can’t be reached.'}}
   if(r.status===401||r.status===403)throw {code:'auth',message:'Todoist didn’t accept the token, or it can’t see this project.'};
   if(r.status===404)throw {code:'missing',message:'Todoist couldn’t find that.'};
@@ -443,13 +490,17 @@ const todoist={
   closeTask:id=>post('/tasks/'+encodeURIComponent(id)+'/close'),
   reopenTask:id=>post('/tasks/'+encodeURIComponent(id)+'/reopen')
 };
+/* shared with ideas.js (loaded after this script) */
+const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u),refresh:()=>refresh(),last:null};
 
 /* Todoist's own format (from the API or a backup file) -> what the page uses */
 const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.description||''),archived:!!s.is_archived,order:Number(s.section_order)||0,updated:Date.parse(s.updated_at||'')||0});
 const task=(t,i)=>({id:String(t.id),content:String(t.content||''),sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
   priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:Number(t.child_order)||i});
 function take(rawSections,rawTasks){
-  sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId&&String(s.name||'').trim().toLowerCase()!=='leads').map(sec); // "Leads" is the Leads panel (leads.js), not a project
+  pdApi.last={sections:rawSections,tasks:rawTasks,projectId,readOnly:backupMode};
+  document.dispatchEvent(new CustomEvent('pd:data',{detail:pdApi.last}));
+  sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId&&String(s.name||'').trim().toLowerCase()!=='leads'&&!ideaKind(s.name)).map(sec); // "Leads" is the Leads panel (leads.js), not a project
   tasksBy.clear();
   rawTasks.filter(t=>t&&t.id&&!t.checked&&!t.is_deleted&&String(t.project_id||projectId)===projectId).forEach((t,i)=>{
     const x=task(t,i);if(!x.sectionId)return;
@@ -478,7 +529,7 @@ async function refresh(){
 }
 
 /* ---------- first-load preloader: drop html.pd-loading (set in <head>) once the first load has finished, for good ---------- */
-const pre={main:false,leads:false,check(){if(pre.main&&pre.leads)reveal()}};
+const pre={main:false,leads:false,check(){if(pre.main&&pre.leads)reveal()}}; // ideas.js renders from pd:data, which fires before pre.main
 function reveal(){document.documentElement.classList.remove('pd-loading')}
 document.addEventListener('pd:leads-loaded',()=>{pre.leads=true;pre.check()}); // from leads.js
 setTimeout(reveal,10000); // never hide the page for long if Todoist hangs
@@ -597,7 +648,7 @@ $('#bfile').addEventListener('change',async e=>{
     $('#blive').hidden=false;$('#bkinfo').textContent='Viewing '+f.name+'.';
   }catch(err){toast('That file isn’t a Todoist backup from this dashboard.')}
 });
-function leaveBackup(){backupMode=false;readOnly=false;$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
+function leaveBackup(){backupMode=false;readOnly=false;pdApi.last=null;document.dispatchEvent(new CustomEvent('pd:data',{detail:null}));$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
 $('#blive').addEventListener('click',leaveBackup);
 
 /* ---------- dialog ---------- */
