@@ -166,11 +166,14 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .card{background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:20px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
 .card.done{background:rgba(26,26,26,.3);border-style:dashed}
 .card.done h3,.card.done .blurb{color:var(--mute)}
+.card.archived{background:rgba(26,26,26,.25);border-style:dotted}.card.archived h3,.card.archived .blurb{color:var(--mute)}
+.chip.arc{font-size:17px;opacity:.8}.chip.arc[aria-pressed=true]{opacity:1}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--mute)}
 .when.stale{color:var(--warn);font-weight:700}
 .pill{font-size:16px;font-weight:700;padding:2px 12px 0;border-radius:999px;border:1px solid transparent}
 .pill.active{background:var(--acf);color:#fff}.pill.paused{background:var(--acm);color:#cfe7e0}.pill.idea{border-color:var(--ac);border-style:dashed;color:var(--act)}
 .pill.done{border-color:#555;color:#bbb}.pill.done::before{content:'✓ '}
+.pill.archived{border-color:#555;border-style:dotted;color:#999}
 h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;overflow-wrap:anywhere}
 .blurb{margin:0;color:var(--mute);font-size:20px}
 .prog{display:grid;gap:6px;font-size:17px;color:var(--mute)}
@@ -215,6 +218,12 @@ dialog:focus-visible{outline:none}
 .addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
 .ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px calc(14px + var(--sb));border-top:1px solid var(--line);position:sticky;bottom:0;background:rgba(20,33,30,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .ft .sp{flex:1}
+/* Delete project: coral, kept apart from Save on the left of the footer; the final step is a separate small dialog */
+.del{color:var(--warn);border-color:rgba(255,138,122,.55);font-weight:400}
+.del.solid{background:var(--warn);border-color:var(--warn);color:#1a1a1a;font-weight:700}
+#ddlg{width:min(520px,calc(100% - 20px))}
+#ddlg h2{overflow-wrap:anywhere}#ddlg h2 span{color:var(--warn)}
+#ddlg .db p{margin:0;font-size:19px}#ddlg .db p.dim{color:var(--mute)}
 #itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
 
 /* ---------- toast ---------- */
@@ -228,6 +237,7 @@ dialog:focus-visible{outline:none}
   a:hover,.up .pn:hover{color:#fff}
   .btn:hover{filter:brightness(85%)}
   .ghost:hover{background:rgba(23,150,122,.15);color:#fff}
+  .del:not(:disabled):hover{background:rgba(255,138,122,.14);color:#fff}.del.solid:not(:disabled):hover{background:var(--warn);color:#1a1a1a;filter:brightness(90%)}
   .quiet:hover,.ldx:hover{color:#fff}
   .hu:hover::after{transform:scaleX(1);transform-origin:left}
   .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
@@ -244,6 +254,8 @@ dialog:focus-visible{outline:none}
   #ideas h2 .tdl{margin-left:0;flex-basis:100%}
   .idi{padding:14px 12px 14px 4px;column-gap:6px;row-gap:16px}.idh{gap:6px;padding:0 6px}.ida{grid-column:1/-1;margin:0 0 -4px 8px}
   .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
+  .dw{display:none}#dlg .ft button{padding-left:14px;padding-right:14px}
+  #ddlg .ft{flex-direction:column}#ddlg .ft .sp{display:none}#ddlg .ft button{width:100%}#dgo{order:3} /* phones: safe choices first, Delete forever last */
   .card{padding:18px 16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.card:hover{transform:none}}
@@ -350,7 +362,7 @@ dialog:focus-visible{outline:none}
     <div class="db">
       <div class="row2">
         <label class="f">Status
-          <select id="fstatus"><option value="active">Active</option><option value="paused">Paused</option><option value="idea">Planning</option><option value="done">Done</option></select>
+          <select id="fstatus"><option value="active">Active</option><option value="paused">Paused</option><option value="idea">Planning</option><option value="done">Done</option><option value="archived">Archived (hidden)</option></select>
         </label>
         <label class="f">One-line description
           <input id="fblurb" autocomplete="off" placeholder="What is it?">
@@ -379,11 +391,28 @@ dialog:focus-visible{outline:none}
       <div class="stat" id="fmsg" role="status"></div>
     </div>
     <div class="ft">
+      <button type="button" class="del" id="fdel" aria-label="Delete project" hidden>Delete<span class="dw"> project</span></button>
       <span class="sp"></span>
       <button type="button" class="quiet" id="fcancel">Cancel</button>
       <button type="submit" class="btn" id="fsave">Save</button>
     </div>
   </form>
+</dialog>
+<!-- Delete project, step 2. Deleting a Todoist section deletes every task in it, with no undo in Todoist's API. -->
+<dialog id="ddlg" aria-labelledby="dtitle" aria-describedby="dcount dwarn">
+  <div class="dh"><h2 id="dtitle">Delete <span id="dname"></span>?</h2></div>
+  <div class="db">
+    <p id="dcount"></p>
+    <p id="dwarn">This can’t be undone from the dashboard. Todoist’s hourly backup is the only copy.</p>
+    <p class="dim" id="dalt"></p>
+    <div class="stat" id="dmsg" role="status"></div>
+  </div>
+  <div class="ft">
+    <button type="button" class="del solid" id="dgo">Delete forever</button>
+    <span class="sp"></span>
+    <button type="button" class="quiet" id="dkeep">Keep it</button>
+    <button type="button" class="ghost" id="ddone">Archive instead</button>
+  </div>
 </dialog>
 <div id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 
@@ -410,10 +439,10 @@ function mdText(s){const t=document.createElement('template');t.innerHTML=md(s,{
 window.pdMd={html:md,text:mdText}; // leads.js uses these too
 const API='https://api.todoist.com/api/v1';
 const DEFAULT_PROJECT='6RCV9m895gmfwxxr'; // "Side Projects" in Todoist
-const ORDER=['active','paused','idea','done'];
-const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Planning',done:'Done'};
-const ONE={active:'Active',paused:'Paused',idea:'Planning',done:'Done'}; // what the page shows
-const SAVED={active:'Active',paused:'Paused',idea:'Idea',done:'Done'}; // what's written to Todoist: "Idea" is shown as Planning (unstarted ideas live in the Project ideas panel)
+const ORDER=['active','paused','idea','done','archived'];
+const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Planning',done:'Done',archived:'Archived'}; // "All" leaves out Done and Archived; Archived is a small chip shown only when there are some
+const ONE={active:'Active',paused:'Paused',idea:'Planning',done:'Done',archived:'Archived'}; // what the page shows
+const SAVED={active:'Active',paused:'Paused',idea:'Idea',done:'Done',archived:'Archived'}; // what's written to Todoist: "Idea" is shown as Planning (unstarted ideas live in the Project ideas panel)
 const DAY=864e5, STALE=14, POLL=60000, UPN=6;
 const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs'};
 const MARK='**Projects Dashboard**';
@@ -437,6 +466,7 @@ const savePrefs=()=>store.set(K.prefs,JSON.stringify({filter,sort}));
 /* ---------- helpers ---------- */
 const days=t=>{const a=new Date(t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);return Math.round((b-a)/DAY)};
 const ago=t=>{const d=days(t);if(d<=0)return 'today';if(d===1)return 'yesterday';if(d<30)return d+' days ago';if(d<365){const m=Math.round(d/30);return m+(m===1?' month ago':' months ago')}const y=Math.round(d/365);return y+(y===1?' year ago':' years ago')};
+const gone=st=>st==='done'||st==='archived'; // both archive the Todoist section; older dashboards read "Status: Archived" as Done
 const isStale=p=>p.status==='active'&&p.touched&&days(p.touched)>=STALE;
 const nextStep=p=>p.steps[0];
 const short=u=>u.replace(/^https?:\/\//,'').replace(/\/$/,'');
@@ -526,6 +556,7 @@ const todoist={
   createSection:(name,description)=>post('/sections',{name,project_id:projectId,description}),
   updateSection:(id,f)=>post('/sections/'+encodeURIComponent(id),f),
   archive:(id,yes)=>post('/sections/'+encodeURIComponent(id)+(yes?'/archive':'/unarchive')),
+  deleteSection:id=>T('/sections/'+encodeURIComponent(id),{method:'DELETE'}), // the section and every task in it; 204, no undo
   addTask:(sectionId,content,priority)=>post('/tasks',{content,project_id:projectId,section_id:sectionId,priority:5-Number(priority.slice(1))}),
   closeTask:id=>post('/tasks/'+encodeURIComponent(id)+'/close'),
   reopenTask:id=>post('/tasks/'+encodeURIComponent(id)+'/reopen')
@@ -584,7 +615,7 @@ function rebuild(){
   items.clear();
   for(const s of sections){
     const m=parseMeta(s.description);
-    if(s.archived)m.status='done';
+    if(s.archived&&m.status!=='archived')m.status='done';
     items.set(s.id,{id:s.id,name:s.name,archived:s.archived,order:s.order,...m,touched:m.touched||s.updated,steps:stepsFor(s.id)});
   }
   render();
@@ -594,7 +625,7 @@ function rebuild(){
 /* ---------- render ---------- */
 function visible(){
   const q=query.trim().toLowerCase();
-  let list=[...items.values()].filter(p=>filter==='all'||p.status===filter);
+  let list=[...items.values()].filter(p=>filter==='all'?!gone(p.status):p.status===filter);
   if(q)list=list.filter(p=>[p.name,p.blurb,p.notes,p.tags.join(' '),p.steps.map(s=>s.text).join(' ')].join(' ').toLowerCase().includes(q));
   const by={
     order:(a,b)=>(a.archived-b.archived)||a.order-b.order,
@@ -619,8 +650,8 @@ function card(p){
     <div class="top"><span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
-    ${p.status==='done'&&!open?'':prog(p)}
-    ${nx&&p.status!=='done'?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
+    ${gone(p.status)&&!open?'':prog(p)}
+    ${nx&&!gone(p.status)?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
   </article>`;
@@ -635,9 +666,10 @@ function render(){
   $('.nb').hidden=!token&&!backupMode;
   if(loaded){
     const a=n('active'),st=all.filter(isStale).length;
-    $('#sub').textContent=all.length?`${a} on the go${st?`, ${st} gone quiet`:''} · ${all.length} project${all.length===1?'':'s'} in total`:'';
+    const tot=all.length-n('archived');
+    $('#sub').textContent=tot?`${a} on the go${st?`, ${st} gone quiet`:''} · ${tot} project${tot===1?'':'s'} in total`:'';
   }
-  $('#chips').innerHTML=Object.keys(CHIP).map(k=>`<button class="chip hu" type="button" data-filter="${k}" aria-pressed="${filter===k}">${CHIP[k]}<b>${k==='all'?all.length:n(k)}</b></button>`).join('');
+  $('#chips').innerHTML=Object.keys(CHIP).filter(k=>k!=='archived'||n(k)||filter===k).map(k=>`<button class="chip hu${k==='archived'?' arc':''}" type="button" data-filter="${k}" aria-pressed="${filter===k}">${CHIP[k]}<b>${k==='all'?all.filter(p=>!gone(p.status)).length:n(k)}</b></button>`).join('');
 
   const rank=p=>{const s=nextStep(p);return s?(+(s.pri||'p4')[1])*1e5+(s.due?Math.max(-9e4,Math.min(9e4,-days(dueDate(s.due).getTime()))):9e4):9e5};
   const act=all.filter(p=>p.status==='active').sort((x,y)=>rank(x)-rank(y)||x.order-y.order);
@@ -655,7 +687,7 @@ function render(){
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
   if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" class="btn" data-new>New project</button>'}</div>`;return}
   const list=visible();
-  g.innerHTML=list.length?list.map(card).join(''):'<div class="empty"><b>Nothing here</b>No projects match this filter or search.</div>';
+  g.innerHTML=list.length?list.map(card).join(''):`<div class="empty"><b>Nothing here</b>${filter==='archived'?'No archived projects. Archive one from its edit dialog to hide it from the dashboard.':'No projects match this filter or search.'+(filter==='all'&&all.length?' Done and Archived projects have their own filters.':'')}</div>`;
 }
 
 /* ---------- setup ---------- */
@@ -685,7 +717,9 @@ $('#bfile').addEventListener('change',async e=>{
     const j=JSON.parse(await f.text());
     if(!Array.isArray(j.sections)||!Array.isArray(j.items))throw 0;
     backupMode=true;readOnly=true;
-    take(j.sections,j.items);loaded=true;rebuild();
+    const seen=new Set(j.sections.map(s=>s&&String(s.id)));
+    const arc=(Array.isArray(j.archived_sections)?j.archived_sections:[]).filter(s=>s&&!seen.has(String(s.id))).map(s=>({...s,is_archived:true}));
+    take([...j.sections,...arc],j.items);loaded=true;rebuild();
     const at=j.changed_at?when(j.changed_at):'an unknown time';
     setStat('Showing a backup · read-only',true);
     note(`This is your backup from ${at}. Changes are off while you’re viewing it.`,leaveBackup,'Back to live Todoist');
@@ -708,7 +742,7 @@ function openDlg(id){
   $('#ftags').value=draft.tags.join(', ');
   $('#flinks').value=draft.links.map(l=>l.url?(l.label&&l.label!==short(l.url)?l.label+' '+l.url:l.url):l.label).join('\n');
   $('#fnotes').value=draft.notes;$('#fadd').value='';$('#fpri').value='p4';fmsg('');
-  $('#fsave').hidden=readOnly;$('#taskrow').hidden=isNew;$('#topen').href=tdUrl();
+  $('#fsave').hidden=readOnly;$('#fdel').hidden=isNew||readOnly||backupMode;$('#taskrow').hidden=isNew;$('#topen').href=tdUrl();
   for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.id==='fadd'||el.id==='fpri')&&draft.archived;
   drawSteps();
   dlg.showModal();
@@ -737,16 +771,57 @@ $('#form').addEventListener('submit',async e=>{
   try{
     if(isNew){
       const s=await todoist.createSection(name,writeMeta(p));
-      if(p.status==='done'&&s&&s.id)await todoist.archive(s.id,true);
+      if(gone(p.status)&&s&&s.id)await todoist.archive(s.id,true);
     }else{
       await todoist.updateSection(p.id,{...(name!==before.name?{name}:{}),description:writeMeta(p)});
-      if((p.status==='done')!==before.archived)await todoist.archive(p.id,p.status==='done');
+      if(gone(p.status)!==before.archived)await todoist.archive(p.id,gone(p.status));
     }
-    dlg.close();await refresh();
+    dlg.close();
+    if(!isNew&&p.status==='archived'&&before.status!=='archived')toast('Archived '+mdText(name)+'. It’s under the Archived filter.',async()=>{
+      try{await todoist.updateSection(p.id,{description:writeMeta({...p,status:before.status})});if(!gone(before.status))await todoist.archive(p.id,false);await refresh()}
+      catch(err){note('Couldn’t restore that project. '+(err.message||''))}
+    });
+    await refresh();
   }catch(err){fmsg('Couldn’t save to Todoist: '+(err.message||'please try again'),true)}
   $('#fsave').disabled=false;
 });
 $('#fcancel').addEventListener('click',()=>dlg.close());
+
+/* Delete project: step 1 is #fdel, step 2 is "Delete forever" in #ddlg. Focus starts on "Keep it". */
+const ddlg=$('#ddlg');let deleting=false;
+function dmsg(t,err){const m=$('#dmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
+$('#fdel').addEventListener('click',()=>{
+  if(isNew||readOnly||backupMode||!draft)return;
+  const p=items.get(draft.id);if(!p)return;
+  const all=tasksBy.get(p.id)||[],top=all.filter(t=>!t.parentId).length,sub=all.length-top;
+  const n=(k,w)=>k+' '+w+(k===1?'':'s');
+  $('#dname').innerHTML=md(p.name,{links:false});
+  $('#dcount').textContent=(all.length?`Its ${n(top,'open task')}${sub?' and '+n(sub,'subtask'):''} will be deleted with it`:'It has no open tasks, but anything in it will be deleted with it')+', along with any completed tasks.';
+  $('#dalt').textContent=p.status==='archived'?'It’s already archived: hidden from the dashboard and restorable from the Archived filter.':p.status==='done'?'It’s already Done. To hide it from the dashboard but keep it, archive it instead. That can be undone.':'To get it off your dashboard but keep it, archive it instead (or mark it Done). Either can be undone.';
+  $('#ddone').hidden=p.status==='archived';
+  dmsg('');$('#dgo').disabled=false;
+  ddlg.showModal();$('#dkeep').focus();
+});
+$('#dkeep').addEventListener('click',()=>ddlg.close());
+ddlg.addEventListener('click',e=>{if(e.target===ddlg&&!deleting)ddlg.close()});
+ddlg.addEventListener('cancel',e=>{if(deleting)e.preventDefault()});
+ddlg.addEventListener('close',()=>{if(dlg.open&&!$('#fdel').hidden)$('#fdel').focus()});
+$('#ddone').addEventListener('click',()=>{ddlg.close();$('#fstatus').value='archived';$('#form').requestSubmit()});
+$('#dgo').addEventListener('click',async()=>{
+  if(deleting||isNew||readOnly||backupMode||!draft)return;
+  const id=draft.id,name=(items.get(id)||draft).name;
+  deleting=true;$('#dgo').disabled=true;dmsg('Deleting from Todoist…');
+  try{await todoist.deleteSection(id)}
+  catch(err){
+    deleting=false;$('#dgo').disabled=false;
+    dmsg('Couldn’t delete it, so nothing was changed. '+(err.code==='missing'?'Todoist couldn’t find this project. It may already be gone; refresh the page to check.':err.code==='auth'?'Todoist didn’t allow it. Check your token in Todoist settings.':(err.message||'Please try again.')),true);
+    return;
+  }
+  deleting=false;ddlg.close();dlg.close();
+  sections=sections.filter(s=>s.id!==id);tasksBy.delete(id);rebuild();
+  toast('Deleted '+mdText(name));
+  refresh();
+});
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 
 /* "Touched" lives in the description; refresh it at most once an hour */
