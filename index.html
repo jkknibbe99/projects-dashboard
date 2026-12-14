@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Zain:wght@300;400;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#1a1a1a;--ink:#fff;--mute:#a9bdb7;--line:rgba(23,150,122,.28);--edge:rgba(23,150,122,.2);--panel:rgba(31,50,46,.5);--card:rgba(26,26,26,.6);--glass:rgba(20,33,30,.9);--inp:rgba(10,20,17,.7);--ac:#17967a;--acd:#0b3b31;--acm:#0d4b3e;--warn:#ff8a7a;--amber:#f0b54a;--gap:24px;
+:root{color-scheme:dark;--bg:#1a1a1a;--ink:#fff;--mute:#a9bdb7;--line:rgba(23,150,122,.28);--edge:rgba(23,150,122,.2);--panel:rgba(31,50,46,.5);--card:rgba(26,26,26,.6);--glass:rgba(20,33,30,.9);--inp:rgba(10,20,17,.7);--ac:#17967a;--act:#22b393;--acf:#12775f;--acd:#0b3b31;--acm:#0d4b3e;--warn:#ff8a7a;--amber:#f0b54a;--gap:24px;
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
@@ -16,7 +16,8 @@ html{background:var(--bg)}
 body{margin:0;min-height:100vh;color:var(--ink);font:300 19px/1.45 "Zain",system-ui,sans-serif;overflow-x:clip;background:transparent}
 body::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(.3turn,var(--bg),var(--bg),var(--acd))}
 .w{max-width:1240px;margin:0 auto;padding:0 max(20px,var(--sr)) 0 max(20px,var(--sl))}
-a{color:var(--ac);text-underline-offset:4px}
+a{color:var(--act);text-underline-offset:4px}
+code{font:.85em ui-monospace,Consolas,monospace;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
 b,strong{font-weight:700}
 :focus-visible{outline:2px solid var(--ac);outline-offset:3px}
 
@@ -24,17 +25,19 @@ b,strong{font-weight:700}
 button{font:inherit;font-size:20px;font-weight:700;cursor:pointer;min-height:44px;border-radius:15px;padding:2px 18px 0;border:1px solid transparent;background:transparent;color:inherit;transition:filter .2s,background-color .2s,color .2s,border-color .2s}
 button:disabled{opacity:.5;cursor:default}
 .btn{background:var(--ac);color:#fff}
-.ghost{border-color:var(--ac);color:var(--ac)}
-label.ghost{display:inline-flex;align-items:center;cursor:pointer;padding:2px 18px 0;border-radius:15px;min-height:44px;font-size:20px;font-weight:700;transition:background-color .2s,color .2s}
+.ghost{border-color:var(--ac);color:var(--act)}
+label.ghost{display:inline-flex;border:1px solid var(--ac);align-items:center;cursor:pointer;padding:2px 18px 0;border-radius:15px;min-height:44px;font-size:20px;font-weight:700;transition:background-color .2s,color .2s}
 .quiet,.ldx{color:var(--mute);font-weight:400}
 
 /* ---------- forms ---------- */
 input,select,textarea{font:inherit;font-size:18px;font-weight:400;color:var(--ink);background:var(--inp);border:1px solid var(--line);border-radius:12px;padding:8px 14px 6px;min-height:44px;width:100%}
 input::placeholder,textarea::placeholder{color:#7d918b}
-input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none;box-shadow:0 0 0 3px rgba(34,179,147,.35)}
 select option{background:var(--bg)}
 textarea{resize:vertical}
-input[type=checkbox]{width:24px;height:24px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--ac);cursor:pointer}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:24px;height:24px;min-height:0;padding:0;margin:0;flex:none;border:2px solid var(--ac);border-radius:7px;background:rgba(10,20,17,.6);cursor:pointer;transition:background-color .15s}
+input[type=checkbox]:checked{background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat}
+input[type=checkbox]:disabled{opacity:.35;cursor:default;border-style:dashed}
 .f{display:grid;gap:6px;font-weight:700;font-size:19px}
 .f small{font-weight:300;font-size:16px;color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -53,7 +56,7 @@ h1{font-size:clamp(44px,9vw,80px);line-height:1;font-weight:700;margin:0;padding
 .sub{margin:12px 0 0;font-size:clamp(20px,3vw,26px);color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:18px}
 .chip{padding:2px 6px 0;font-weight:400;color:var(--mute);border:0;border-radius:0}
-.chip b{color:var(--ac);margin-left:6px}
+.chip b{color:var(--act);margin-left:6px}
 .chip[aria-pressed=true]{color:#fff;font-weight:700}
 
 /* ---------- panels and sections ---------- */
@@ -68,34 +71,34 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 /* Up next */
 .up{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .up li{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
-.up label{padding:10px;margin:-10px}
+.up label{flex:none;padding:10px;margin:-9px -10px -10px}
 .up b{display:block;font-size:21px;line-height:1.25}
-.up small{font-size:17px;color:var(--mute)}
-.up .pn{background:none;padding:0;border:0;min-height:0;font-size:inherit;font-weight:400;color:var(--ac);text-decoration:underline;text-underline-offset:4px;border-radius:0}
+.up small{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:17px;color:var(--mute)}
+.up .pn{background:none;padding:10px 0;margin:-10px 0;border:0;min-height:0;font-size:inherit;font-weight:400;color:var(--act);text-decoration:underline;text-underline-offset:4px;border-radius:0;text-align:left}
 .q{font-style:normal;font-weight:700;color:var(--warn)}
 .upe{margin:0;color:var(--mute)}
 
 /* Leads (logic in leads.js) */
 #leads h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 #leads h2 small{font-size:18px;font-weight:400;color:var(--mute)}
-#leads h2 .tdl{font-size:18px;margin-left:auto}
+#leads h2 .tdl{font-size:18px;margin-left:auto;padding:13px 0;margin-block:-13px}
 #leads[hidden]{display:none}
 .ldl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
 .ld{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
 .ldt{display:flex;gap:12px;align-items:flex-start}
 .ldt b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
 .ldt a{text-decoration:none}
-.lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--ac);color:#fff}
+.lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--acf);color:#fff}
 .ld small{font-size:17px;color:var(--mute)}
 .ld .tags span{font-size:15px}
 .ldp{margin:0;font-size:17px;color:var(--mute);overflow-wrap:anywhere}
 .lda{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
-.lda button{font-size:17px;min-height:40px}
+.lda button{font-size:17px;min-height:44px}
 .lde{color:var(--mute)}
 #ldmore{margin-top:14px}
 #ldmaybe{margin-top:18px;border-top:1px solid var(--edge);padding-top:6px}
 #ldmaybe[hidden]{display:none}
-#ldmaybe summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;color:var(--ac)}
+#ldmaybe summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;color:var(--act)}
 #ldmaybe summary::before{content:'▸';font-size:16px}
 #ldmaybe[open] summary::before{content:'▾'}
 #ldmaybe summary::-webkit-details-marker{display:none}
@@ -136,12 +139,14 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .setup p{margin:0 0 14px;font-size:20px;color:var(--mute);max-width:70ch}
 
 /* Search / sort bar */
+.off #chips,.off .bar,.off .nb{display:none}
+.failed #chips,.failed .nb,.failed #q,.failed #sort{display:none}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:var(--gap) 0 16px}
 #q{flex:1 1 240px;width:auto}
 #sort{width:auto;flex:0 1 auto}
 .tdmsg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px;color:var(--warn);font-weight:700;flex-basis:100%}
 .tdmsg[hidden]{display:none}
-.tdmsg button{font-size:17px;min-height:40px}
+.tdmsg button{font-size:17px;min-height:44px}
 
 /* ---------- project cards ---------- */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;padding-bottom:var(--gap)}
@@ -151,7 +156,7 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--mute)}
 .when.stale{color:var(--warn);font-weight:700}
 .pill{font-size:16px;font-weight:700;padding:2px 12px 0;border-radius:999px;border:1px solid transparent}
-.pill.active{background:var(--ac);color:#fff}.pill.paused{background:var(--acm);color:#cfe7e0}.pill.idea{border-color:var(--ac);color:var(--ac);font-weight:400}
+.pill.active{background:var(--acf);color:#fff}.pill.paused{background:var(--acm);color:#cfe7e0}.pill.idea{border-color:var(--ac);border-style:dashed;color:var(--act)}
 .pill.done{border-color:#555;color:#bbb}.pill.done::before{content:'✓ '}
 h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;overflow-wrap:anywhere}
 .blurb{margin:0;color:var(--mute);font-size:20px}
@@ -160,17 +165,18 @@ h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;over
 .track{display:flex;gap:2px;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
 .track i{display:block;height:100%}
 .track .p1{background:var(--warn)}.track .p2{background:var(--amber)}.track .p3{background:var(--ac)}.track .p4{background:#4d6b63}
+.nx input{margin-top:3px}
 .nx{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:20px;padding:10px;margin:-6px -10px;border-radius:10px;cursor:pointer}
-.tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{font-size:16px;font-weight:400;border:1px solid var(--ac);color:var(--ac);padding:1px 12px 0;border-radius:999px}
+.tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{font-size:16px;font-weight:400;border:1px solid var(--ac);color:var(--act);padding:1px 12px 0;border-radius:999px}
 .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:19px;overflow-wrap:anywhere}
-.links a{text-decoration:none;font-weight:700}
+.links a{text-decoration:none;font-weight:700;padding:8px 0;margin:-8px 0}
 .empty{background:var(--panel);border:1px solid var(--edge);border-radius:20px;padding:48px 20px;text-align:center;color:var(--mute);grid-column:1/-1;font-size:21px}
 .empty b{display:block;font-size:34px;color:#fff;margin-bottom:6px}
 .empty button{margin-top:16px}
 
 /* Priority flags and due dates: outlined like the tag pills */
 .pr{display:inline-block;font-size:13px;font-weight:700;padding:1px 7px 0;border-radius:999px;margin-right:8px;vertical-align:2px;border:1px solid}
-.pr.p1{color:var(--warn)}.pr.p2{color:var(--amber)}.pr.p3{color:var(--ac)}
+.pr.p1{color:var(--warn)}.pr.p2{color:var(--amber)}.pr.p3{color:var(--act)}
 .due{font-size:16px;color:var(--mute);white-space:nowrap}.due.late{color:var(--warn);font-weight:700}
 .tdl{font-weight:700;text-decoration:none}
 
@@ -184,12 +190,14 @@ dialog{width:min(680px,calc(100% - 20px));max-height:calc(100% - 20px);border:1p
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dh{padding:22px 24px 6px}
 .dh h2{margin:0}
+dialog:focus-visible{outline:none}
+#fname:focus{box-shadow:0 3px 0 -1px var(--act)}
 #fname{font-size:clamp(30px,5vw,40px);font-weight:700;background:transparent;border:0;border-bottom:2px solid var(--ac);border-radius:0;padding:4px 0 2px;color:#fff}
 .db{padding:16px 24px 20px;display:grid;gap:16px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.steps li{display:flex;gap:6px;align-items:center}
-.steps li label{padding:10px;margin:-4px}
+.steps li{display:flex;gap:6px;align-items:flex-start}
+.steps li label{flex:none;padding:10px;margin:-8px -4px -4px}
 .steps li.ro{padding:6px 0;gap:10px;font-size:19px}
 .addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
 .ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px calc(14px + var(--sb));border-top:1px solid var(--line);position:sticky;bottom:0;background:rgba(20,33,30,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -197,9 +205,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
 
 /* ---------- toast ---------- */
-#toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ac);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
+#toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--acf);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
 #toast[hidden]{display:none}
-#toast button{min-height:40px;background:rgba(0,0,0,.25)}
+#toast button{flex:none;min-height:44px;background:rgba(0,0,0,.25)}
+#tmsg{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 
 /* Hover effects only where there's a real pointer, so they don't stick after a tap */
 @media(hover:hover){
@@ -318,7 +327,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </section>
 </main>
 
-<dialog id="dlg" aria-label="Project">
+<dialog id="dlg" aria-label="Project" tabindex="-1" autofocus>
   <form id="form" method="dialog">
     <div class="dh">
       <label class="vh" for="fname">Project name</label>
@@ -368,6 +377,23 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Todoist task text is markdown. md() renders a small safe subset inline: **bold**, *italic* / _italic_, `code`, ~~strike~~
+   and [label](https://…) links. The text is escaped first and only those patterns become tags, so no HTML gets through;
+   a link to anything but https:// shows its label as plain text. {links:false} shows every link as its label (for text
+   that already sits inside a link). mdText() is the same text with the markdown taken out, for attributes and the toast. */
+function md(s,o={}){
+  const keep=[],put=x=>'\u0000'+(keep.push(x)-1)+'\u0000';
+  let h=esc(String(s??'').replace(/\u0000/g,''));
+  h=h.replace(/`([^`\n]+)`/g,(_,c)=>put('<code>'+c+'</code>'));
+  h=h.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,(_,l,u)=>o.links!==false&&/^https:\/\/[^\s]+$/i.test(u)?put('<a href="'+u+'" target="_blank" rel="noopener">')+l+put('</a>'):l);
+  h=h.replace(/\*\*(?=\S)([^*\n]+?)\*\*/g,'<strong>$1</strong>')
+     .replace(/~~(?=\S)([^~\n]+?)~~/g,'<del>$1</del>')
+     .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]+?)\*(?![*\w])/g,'$1<em>$2</em>')
+     .replace(/(^|[^\w])_(?=[^\s_])([^_\n]+?)_(?!\w)/g,'$1<em>$2</em>');
+  return h.replace(/\u0000(\d+)\u0000/g,(_,i)=>keep[i]);
+}
+function mdText(s){const t=document.createElement('template');t.innerHTML=md(s,{links:false});return t.content.textContent}
+window.pdMd={html:md,text:mdText}; // leads.js uses these too
 const API='https://api.todoist.com/api/v1';
 const DEFAULT_PROJECT='6RCV9m895gmfwxxr'; // "Side Projects" in Todoist
 const ORDER=['active','paused','idea','done'];
@@ -386,7 +412,7 @@ let token=store.get(K.token), projectId=store.get(K.project)||DEFAULT_PROJECT;
 let sections=[];           // {id,name,description,archived,order,updated}
 const tasksBy=new Map();   // section id -> open tasks {id,content,priority,due,parentId,order}
 const items=new Map();     // dashboard projects
-let loaded=false, readOnly=false, backupMode=false, filter='all', query='', sort='order';
+let loaded=false, readOnly=false, backupMode=false, authBad=false, failed=false, filter='all', query='', sort='order';
 let upAll=false, maxOpen=1; // Up next: show all, or the first UPN
 let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null, pollT=null;
 
@@ -516,13 +542,13 @@ async function refresh(){
     const [act,arc,tasks]=await Promise.all([pages('/sections?project_id='+encodeURIComponent(projectId)),pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),pages('/tasks?project_id='+encodeURIComponent(projectId))]);
     const seen=new Set(act.map(s=>String(s.id)));
     take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks);
-    loaded=true;readOnly=false;
+    loaded=true;readOnly=false;authBad=false;failed=false;
     setStat('Live from Todoist · updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}));note('');
     rebuild();
   }catch(e){
-    if(e.code==='auth'){loaded=true;showSetup(e.message);render()}
-    else if(e.code==='down'){setStat(loaded?'Showing what was last loaded':'Couldn’t load from Todoist',true);note(e.message+' If it stays down, open your newest backup file below.',refresh);if(!loaded){loaded=true;readOnly=true;render()}}
-    else{setStat('Couldn’t load from Todoist',true);note((e.message||'Something went wrong.')+' Check the project link in Todoist settings.',()=>showSetup())}
+    if(e.code==='auth'){loaded=true;authBad=true;setStat('');note('');showSetup(e.message);render()}
+    else if(e.code==='down'){setStat(loaded?'Showing what was last loaded':'Couldn’t load from Todoist',true);note(e.message+' If it stays down, open your newest backup file below.',refresh);if(!loaded){loaded=true;readOnly=true;failed=true;render()}}
+    else{setStat('Couldn’t load from Todoist',true);note((e.message||'Something went wrong.')+' Check the project link in Todoist settings.',()=>showSetup(),'Todoist settings');if(!loaded){loaded=true;readOnly=true;failed=true;render()}}
   }
   busy=false;
   pre.main=true;pre.check();
@@ -565,7 +591,7 @@ function visible(){
   };
   return list.sort(by[sort]||by.order);
 }
-const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(s.text)}"${readOnly?' disabled':''}>`;
+const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(mdText(s.text))}"${readOnly?' disabled':''}>`;
 /* open tasks as a bar split by priority; its length is relative to the busiest project */
 function prog(p){
   const open=p.steps.length,c={p1:0,p2:0,p3:0,p4:0};for(const s of p.steps)c[s.pri in c?s.pri:'p4']++;
@@ -580,7 +606,7 @@ function card(p){
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
     ${p.status==='done'&&!open?'':prog(p)}
-    ${nx&&p.status!=='done'?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${esc(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
+    ${nx&&p.status!=='done'?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
   </article>`;
@@ -589,7 +615,9 @@ function render(){
   const all=[...items.values()];
   maxOpen=Math.max(1,...all.map(p=>p.steps.length));
   const n=s=>all.filter(p=>p.status===s).length;
-  $('#new').disabled=!loaded||readOnly||!token;
+  const off=!backupMode&&(!token||authBad), bad=!backupMode&&failed&&!all.length; // not connected / first load failed
+  document.body.classList.toggle('off',off);document.body.classList.toggle('failed',bad);
+  $('#new').disabled=!loaded||readOnly||off;
   $('.nb').hidden=!token&&!backupMode;
   if(loaded){
     const a=n('active'),st=all.filter(isStale).length;
@@ -602,13 +630,14 @@ function render(){
   const more=$('#upmore');more.hidden=!loaded||act.length<=UPN;more.textContent=upAll?'Show fewer':`Show all ${act.length}`;
   $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?(upAll?act:act.slice(0,UPN)).map(p=>{
     const nx=nextStep(p),st=isStale(p);
-    const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?` · <em class="q">quiet for ${days(p.touched)} days</em>`:''}${nx&&nx.due?' · '+dueLabel(nx.due):''}</small>`;
-    return nx?`<li><label>${tick(p,nx)}</label><div><b>${priFlag(nx)}${esc(nx.text)}</b>${meta}</div></li>`
+    const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?`<em class="q">quiet for ${days(p.touched)} days</em>`:''}${nx&&nx.due?dueLabel(nx.due):''}</small>`;
+    return nx?`<li><label>${tick(p,nx)}</label><div><b>${priFlag(nx)}${md(nx.text)}</b>${meta}</div></li>`
       :`<li><div><b>No open tasks</b>${meta}</div></li>`;
   }).join(''):`<li><p class="upe">Nothing active. Set a project to Active and its top task lands here.</p></li>`;
 
   const g=$('#grid');
-  if(!token&&!backupMode){g.innerHTML='';return}
+  if(off){g.innerHTML='';return}
+  if(bad){g.innerHTML='<div class="empty"><b>Couldn’t load your projects</b>Todoist didn’t answer. See the message above, or open your newest backup file below.</div>';return}
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
   if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" class="btn" data-new>New project</button>'}</div>`;return}
   const list=visible();
@@ -628,6 +657,7 @@ $('#sform').addEventListener('submit',e=>{
   const t=$('#stoken').value.trim();
   if(!t&&!token){$('#smsg').textContent='Paste your token first.';$('#smsg').className='stat err';return}
   if(t){token=t;store.set(K.token,t)}
+  authBad=false;failed=false;
   projectId=projectFrom($('#sproject').value)||DEFAULT_PROJECT;store.set(K.project,projectId===DEFAULT_PROJECT?'':projectId);
   $('#setup').hidden=true;loaded=false;items.clear();render();setStat('Connecting to Todoist…');refresh();
 });
@@ -655,7 +685,7 @@ $('#blive').addEventListener('click',leaveBackup);
 const dlg=$('#dlg');
 function fmsg(t,err){const m=$('#fmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
 function openDlg(id){
-  if(!loaded)return;
+  if(!loaded||authBad)return;
   const p=id&&items.get(id);
   if(!p&&readOnly)return;
   isNew=!p;
@@ -668,10 +698,10 @@ function openDlg(id){
   for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.id==='fadd'||el.id==='fpri')&&draft.archived;
   drawSteps();
   dlg.showModal();
-  if(isNew)$('#fname').focus();
+  if(isNew)$('#fname').focus();else dlg.focus(); // not the name field: on a phone that pops up the keyboard
 }
 function drawSteps(){
-  $('#fsteps').innerHTML=draft.steps.length?draft.steps.map(s=>`<li class="ro"><label>${tick(draft,s)}</label><span>${priFlag(s)}${esc(s.text)} ${dueLabel(s.due)}</span></li>`).join('')
+  $('#fsteps').innerHTML=draft.steps.length?draft.steps.map(s=>`<li class="ro"><label>${tick(draft,s)}</label><span>${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span></li>`).join('')
     :'<li class="ro"><span>No open tasks.</span></li>';
 }
 $('#fadd').addEventListener('keydown',async e=>{
@@ -720,7 +750,7 @@ document.addEventListener('change',async e=>{
   tasksBy.set(sid,list.filter(x=>x.id!==id));rebuild();
   try{
     await todoist.closeTask(id);
-    toast('Completed: '+t.content,async()=>{try{await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
+    toast('Completed: '+mdText(t.content),async()=>{try{await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
     touch(sid);
   }catch(err){note('Couldn’t complete that task. '+(err.message||''))}
   refresh();

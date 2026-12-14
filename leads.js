@@ -22,6 +22,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const token=()=>get('pd-todoist-token'), dashProject=()=>get('pd-todoist-project')||DEFAULT_PROJECT;
+const M=()=>window.pdMd||{html:(s,o)=>esc(s),text:s=>String(s??'')}; // markdown helper from index.html
 const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 let leads=[], leadsSection=null, all=false, busy=false;
 const isMaybe=l=>l.labels.some(x=>x.toLowerCase()===MAYBE);
@@ -78,10 +79,10 @@ function card(l){
   const when=l.posted?'posted '+ago(l.posted):l.added?'found '+ago(l.added):'';
   return `<li class="ld">
     <div class="ldt"><span class="lds" title="Fit score">${l.score||'–'}</span>
-      <b>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>`:esc(l.title)}</b></div>
+      <b>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${M().html(l.title,{links:false})} ↗</a>`:M().html(l.title)}</b></div>
     ${meta?`<small>${meta}${when?' · '+esc(when):''}</small>`:when?`<small>${esc(when)}</small>`:''}
     ${l.why?`<div class="tags">${l.why.split('|').map(s=>s.trim()).filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}</div>`:''}
-    ${l.snippet?`<p class="ldp">${esc(l.snippet.length>220?l.snippet.slice(0,220)+'…':l.snippet)}</p>`:''}
+    ${l.snippet?`<p class="ldp">${M().html(l.snippet.length>220?l.snippet.slice(0,220)+'…':l.snippet)}</p>`:''}
     <div class="lda"><button type="button" class="ghost" data-lead-proj="${esc(l.id)}">Make project</button>${isMaybe(l)
       ?`<button type="button" class="ghost" data-lead-new="${esc(l.id)}">Back to new</button>`
       :`<button type="button" class="ghost" data-lead-maybe="${esc(l.id)}">Maybe</button>`}<button type="button" class="ldx" data-lead-x="${esc(l.id)}">Dismiss</button></div>
@@ -123,8 +124,8 @@ async function act(id,make){
     if(make)await post('/sections',{name:l.title.slice(0,120),project_id:dashProject(),description:projectDescription(l)});
     await post('/tasks/'+encodeURIComponent(id)+'/close');
     leads=leads.filter(x=>x.id!==id);draw();
-    if(make){msg('Added “'+l.title+'” to your projects as Planning.');window.dispatchEvent(new Event('pd:refresh'))}
-    else toast('Dismissed “'+l.title+'”.',()=>undismiss(l));
+    if(make){msg('Added “'+M().text(l.title)+'” to your projects as Planning.');window.dispatchEvent(new Event('pd:refresh'))}
+    else toast('Dismissed “'+M().text(l.title)+'”.',()=>undismiss(l));
   }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
 }
 async function undismiss(l){
@@ -142,7 +143,7 @@ async function setMaybe(id,on,undoing){
   try{
     await post('/tasks/'+encodeURIComponent(id),{labels});
     l.labels=labels;msg('');draw();
-    if(!undoing)toast((on?'Saved as Maybe: “':'Back to new: “')+l.title+'”.',()=>setMaybe(id,!on,true));
+    if(!undoing)toast((on?'Saved as Maybe: “':'Back to new: “')+M().text(l.title)+'”.',()=>setMaybe(id,!on,true));
   }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
 }
 
