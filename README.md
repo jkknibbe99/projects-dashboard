@@ -1,6 +1,6 @@
 # Projects Dashboard
 
-**Live at https://jkknibbe99.github.io/projects-dashboard/**
+**Self-hosted** on the owner's laptop and reached over Tailscale (later a Raspberry Pi). It is not on GitHub Pages; the site at github.io has been turned off. See "Run it locally over Tailscale" below for the setup.
 
 A dashboard for personal projects, built on Todoist and nothing else.
 
@@ -16,9 +16,9 @@ A dashboard for personal projects, built on Todoist and nothing else.
 | `index.html` | The whole app: HTML, CSS and JavaScript in one file |
 | `leads.js` | The Leads panel: open tasks of the "Leads" section in the dashboard's Todoist project (Side Projects), filed by Lead Finder (`C:\Users\jkkni\LeadFinder`). Dismiss a lead, or make it a dashboard project |
 | `dashboard.ico` | Desktop shortcut icon |
-| `start-dashboard.cmd` | What the desktop icon runs: pulls the backup repo, then opens the site |
+| `start-dashboard.cmd` | What the desktop icon runs: pulls the backup repo, then opens the locally served dashboard |
 
-Publishing: GitHub Pages serves `main` from the repository root. Push to `main` and the site updates in about a minute.
+Hosting: the dashboard is served from a checkout of `main` on the laptop and shared to the tailnet with `tailscale serve`; see "Run it locally over Tailscale". Pushing to `main` deploys nothing: pull on the laptop to update it. All paths in the app are relative, so it works from any origin.
 
 ## Run it locally over Tailscale
 
