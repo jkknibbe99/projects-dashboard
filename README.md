@@ -5,7 +5,7 @@
 A dashboard for personal projects, built on Todoist and nothing else.
 
 - Each project is a **section** of one Todoist project ("Side Projects" by default). Its status, summary, tags, links and notes are stored in the section's description, starting with `**Projects Dashboard**`. A section without that line shows as Active.
-- Each section's open tasks are the project's tasks, sorted by priority and then due date. Setting a project to **Done** archives the section.
+- Each section's open tasks are the project's tasks, shown in Todoist order and reorderable in the project dialog. Setting a project to **Done** archives the section.
 - The page calls the Todoist API straight from the browser. Each device asks once for your Todoist API token and keeps it in that browser only.
 - An hourly backup runs in the private repo [projects-dashboard-backup](https://github.com/jkknibbe99/projects-dashboard-backup). If Todoist is down, use **Open a backup file** on the page and pick `backup/todoist.json` from that repo.
 

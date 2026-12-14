@@ -243,6 +243,11 @@ dialog:focus-visible{outline:none}
 .steps li{display:flex;gap:6px;align-items:flex-start}
 .steps li label{flex:none;padding:10px;margin:-8px -4px -4px}
 .steps li.ro{padding:6px 0;gap:10px;font-size:19px}
+.steps li>span{min-width:0;overflow-wrap:anywhere}
+.th{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-10px -8px -10px -10px;padding:0;border:0;border-radius:12px;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.th .grip{width:10px;height:16px;background:radial-gradient(circle,currentColor 1.6px,transparent 2.1px) 0 0/5px 5.33px}
+.steps li.drag{background:rgba(23,150,122,.12);border-radius:12px}
+.steps li.drag .th{cursor:grabbing;background:rgba(23,150,122,.18);color:var(--act)}
 .addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
 .ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px calc(14px + var(--sb));border-top:1px solid var(--line);position:sticky;bottom:0;background:rgba(20,33,30,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .ft .sp{flex:1}
@@ -272,6 +277,7 @@ dialog:focus-visible{outline:none}
   .nx:hover{background:rgba(23,150,122,.12)}
   .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
   .rh:hover{background:rgba(23,150,122,.12);color:var(--act)}
+  .th:hover{background:rgba(23,150,122,.12);color:var(--act)}
   .grid.rdrag .card:hover{transform:none}.grid.rdrag .card:not(.drag):hover{box-shadow:none;border-color:var(--edge)}
 }
 /* Laptops: two columns, the side panels in a sticky column that scrolls on its own */
@@ -430,7 +436,7 @@ dialog:focus-visible{outline:none}
       </div>
       <div class="f" id="taskrow">
         <span>Tasks <a class="tdl" id="topen" target="_blank" rel="noopener">Open in Todoist ↗</a></span>
-        <small>Tick to complete. Set dates, order and anything else in Todoist.</small>
+        <small>Tick to complete. Drag handles (or use arrow keys) to reorder. Set dates and anything else in Todoist.</small>
         <ul class="steps" id="fsteps"></ul>
         <div class="addrow">
           <label class="vh" for="fadd">Add a task</label>
@@ -658,7 +664,7 @@ const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u
 /* Todoist's own format (from the API or a backup file) -> what the page uses */
 const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.description||''),archived:!!s.is_archived,order:Number(s.section_order)||0,updated:Date.parse(s.updated_at||'')||0});
 const task=(t,i)=>({id:String(t.id),content:String(t.content||''),sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
-  priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:Number(t.child_order)||i});
+  priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:t.child_order!=null?Number(t.child_order):i});
 function take(rawSections,rawTasks){
   pdApi.last={sections:rawSections,tasks:rawTasks,projectId,readOnly:backupMode};
   document.dispatchEvent(new CustomEvent('pd:data',{detail:pdApi.last}));
@@ -672,11 +678,11 @@ function take(rawSections,rawTasks){
 
 let busy=false;
 async function refresh(){
-  if(!token||backupMode||busy||pdApi.dragging||pdApi.saving)return;
+  if(!token||backupMode||busy||pdApi.dragging||pdApi.saving||stepDrag||stepSaving)return;
   busy=true;
   try{
     const [act,arc,tasks]=await Promise.all([pages('/sections?project_id='+encodeURIComponent(projectId)),pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),pages('/tasks?project_id='+encodeURIComponent(projectId))]);
-    if(pdApi.dragging||pdApi.saving){busy=false;return} // a card is moving: this may be the old order; reorder.js refreshes when its saves are done
+    if(pdApi.dragging||pdApi.saving||stepDrag||stepSaving){busy=false;return} // a card or task is moving: this may be the old order; refresh runs when saves are done
     const seen=new Set(act.map(s=>String(s.id)));
     take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks);
     loaded=true;readOnly=false;authBad=false;failed=false;
@@ -700,7 +706,7 @@ setTimeout(reveal,10000); // never hide the page for long if Todoist hangs
 /* ---------- build dashboard projects ---------- */
 function stepsFor(id){
   return (tasksBy.get(id)||[]).filter(t=>!t.parentId).map((t,i)=>({t,i}))
-    .sort((a,b)=>(PRI[a.t.priority]||4)-(PRI[b.t.priority]||4)||(a.t.due||'9999').localeCompare(b.t.due||'9999')||(a.t.order-b.t.order)||a.i-b.i)
+    .sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i)
     .map(({t})=>({id:t.id,text:t.content,pri:PRI[t.priority]?t.priority:'p4',due:t.due||''}));
 }
 function rebuild(){
@@ -711,7 +717,7 @@ function rebuild(){
     items.set(s.id,{id:s.id,name:s.name,archived:s.archived,order:s.order,...m,touched:m.touched||s.updated,steps:stepsFor(s.id)});
   }
   render();
-  if(dlg.open&&draft&&!isNew){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
+  if(dlg.open&&draft&&!isNew&&!stepDrag){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
 }
 
 /* ---------- render ---------- */
@@ -847,10 +853,86 @@ function openDlg(id){
   dlg.showModal();
   if(isNew)$('#fname').focus();else dlg.focus(); // not the name field: on a phone that pops up the keyboard
 }
+const canReorderSteps=()=>!readOnly&&!backupMode&&draft&&!isNew&&!draft.archived&&draft.steps.length>1;
 function drawSteps(){
-  $('#fsteps').innerHTML=draft.steps.length?draft.steps.map(s=>`<li class="ro"><label>${tick(draft,s)}</label><span>${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span></li>`).join('')
-    :'<li class="ro"><span>No open tasks.</span></li>';
+  const list=$('#fsteps');
+  if(!draft.steps.length){list.innerHTML='<li class="ro"><span>No open tasks.</span></li>';return}
+  const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#fsteps .th');
+  const can=canReorderSteps();
+  list.innerHTML=draft.steps.map(s=>`<li class="ro" data-step-item="${esc(s.id)}">${can?`<button type="button" class="th" data-step-drag="${esc(s.id)}" aria-label="Move ${esc(mdText(s.text))}. Drag, or press the up and down arrow keys, to reorder"><span class="grip" aria-hidden="true"></span></button>`:''}<label>${tick(draft,s)}</label><span>${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span></li>`).join('');
+  if(fh){const f=list.querySelector(`.th[data-step-drag="${CSS.escape(fh.dataset.stepDrag)}"]`);if(f)f.focus()}
 }
+const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+let stepDrag=null, stepChain=Promise.resolve(), stepSaving=0, stepGen=0, stepConfirmed=new Map(), stepJustDragged=false;
+const stepSay=t=>{const el=$('#rmsg');if(el){el.textContent='';setTimeout(()=>{el.textContent=t},30)}};
+const stepOrderMap=sid=>new Map((tasksBy.get(sid)||[]).filter(t=>!t.parentId).map(t=>[t.id,t.order]));
+function applyStepOrder(sid,m){
+  for(const t of (tasksBy.get(sid)||[]))if(m.has(t.id))t.order=m.get(t.id);
+  for(const t of (pdApi.last&&pdApi.last.tasks)||[])if(t&&m.has(String(t.id)))t.child_order=m.get(String(t.id));
+  rebuild();
+}
+async function sendStepOrder(ids){
+  const uuid=uid();
+  const body=new URLSearchParams({commands:JSON.stringify([{type:'item_reorder',uuid,args:{items:ids.map((id,i)=>({id,child_order:i+1}))}}])});
+  const r=await T('/sync',{method:'POST',body});
+  const st=r&&r.sync_status&&r.sync_status[uuid];
+  if(st!=='ok')throw {message:(st&&st.error)||'Todoist didn’t save the new order.'};
+}
+function commitSteps(sid,newIds){
+  if(readOnly||backupMode)return;
+  const before=stepOrderMap(sid);
+  if(!stepSaving||!stepConfirmed.has(sid))stepConfirmed.set(sid,before);
+  const m=new Map(newIds.map((id,i)=>[id,i+1]));
+  applyStepOrder(sid,m);
+  stepSaving++;const g=stepGen;
+  stepChain=stepChain.then(()=>g!==stepGen?null:sendStepOrder(newIds).then(()=>{if(g===stepGen)stepConfirmed.set(sid,m)}))
+    .catch(e=>{
+      if(g!==stepGen)return;
+      stepGen++;
+      applyStepOrder(sid,stepConfirmed.get(sid)||before);
+      const msg='Couldn’t save the new task order, so the tasks are back as they were. '+((e&&e.message)||'Please try again.');
+      if(dlg.open&&draft&&draft.id===sid)fmsg(msg,true);else toast(msg);
+      stepSay(msg);
+    })
+    .then(()=>{if(--stepSaving)return;stepConfirmed.clear();refresh()});
+}
+const stepList=()=>$('#fsteps'), stepRows=()=>[...stepList().querySelectorAll('li[data-step-item]')];
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.th');if(!h||e.button>0||!canReorderSteps())return;
+  e.preventDefault();
+  try{h.setPointerCapture(e.pointerId)}catch(err){}
+  const li=h.closest('li[data-step-item]');li.classList.add('drag');
+  stepDrag={li,sid:draft.id,before:stepRows().map(r=>r.dataset.stepItem)};
+});
+document.addEventListener('pointermove',e=>{
+  if(!stepDrag)return;e.preventDefault();
+  const y=e.clientY,list=stepList();
+  const next=stepRows().filter(r=>r!==stepDrag.li).find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2});
+  if(next){if(stepDrag.li.nextElementSibling!==next)list.insertBefore(stepDrag.li,next)}
+  else{const last=stepRows().pop();if(last!==stepDrag.li)last.after(stepDrag.li)}
+  const b=dlg.getBoundingClientRect();
+  if(y<b.top+50)dlg.scrollBy(0,-12);else if(y>b.bottom-50)dlg.scrollBy(0,12);
+},{passive:false});
+function stepDrop(){
+  if(!stepDrag)return;
+  const {li,sid,before}=stepDrag;stepDrag=null;li.classList.remove('drag');
+  stepJustDragged=true;setTimeout(()=>{stepJustDragged=false},0);
+  const after=stepRows().map(r=>r.dataset.stepItem);
+  if(after.join()!==before.join())commitSteps(sid,after);
+  else if(dlg.open&&draft&&draft.id===sid){const p=items.get(sid);if(p){draft.steps=p.steps;drawSteps()}}
+}
+document.addEventListener('pointerup',stepDrop);document.addEventListener('pointercancel',stepDrop);
+document.addEventListener('keydown',e=>{
+  const h=e.target.closest&&e.target.closest('#fsteps .th');
+  if(!h||stepDrag||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  e.preventDefault();if(!canReorderSteps())return;
+  const id=h.dataset.stepDrag,list=draft.steps.map(s=>s.id),i=list.indexOf(id),to=i+(e.key==='ArrowUp'?-1:1);
+  if(i<0||to<0||to>=list.length)return;
+  list.splice(i,1);list.splice(to,0,id);
+  commitSteps(draft.id,list);
+  const t=draft.steps[to];
+  stepSay(`${t?mdText(t.text):'Task'}: moved to position ${to+1} of ${list.length}.`);
+});
 $('#fadd').addEventListener('keydown',async e=>{
   if(e.key!=='Enter')return;e.preventDefault();
   const v=e.target.value.trim();if(!v||!draft||isNew||readOnly)return;
@@ -921,7 +1003,8 @@ $('#dgo').addEventListener('click',async()=>{
   toast('Deleted '+mdText(name));
   refresh();
 });
-dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('click',e=>{if(e.target===dlg&&!stepDrag&&!stepJustDragged)dlg.close()});
+dlg.addEventListener('close',()=>{if(stepDrag){stepDrag.li.classList.remove('drag');stepDrag=null}});
 
 /* "Touched" lives in the description; refresh it at most once an hour */
 async function touch(id){
