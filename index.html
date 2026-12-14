@@ -186,7 +186,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   .card{padding:18px 16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.card:hover{transform:none}}
-</style></head><body>
+</style>
+<!-- First-load preloader: with a saved token, show only the header and a spinner until Todoist (and Leads) have loaded,
+     so the empty "Loading…" panels never flash and the page doesn't jump. Removed once by reveal() in the script below. -->
+<style>
+.pre{display:none;justify-content:center;padding:56px 0}
+.pre span{width:44px;height:44px;border-radius:50%;border:3px solid rgba(23,150,122,.2);border-top-color:var(--ac);animation:pdspin .9s linear infinite}
+@keyframes pdspin{to{transform:rotate(360deg)}}
+.pd-loading .pre{display:flex}
+.pd-loading :is(#chips,.nb,#leads,main){display:none!important}
+@media(prefers-reduced-motion:reduce){.pre span{animation:none;border-color:var(--ac);opacity:.6}}
+</style>
+<script>try{if(localStorage.getItem('pd-todoist-token'))document.documentElement.classList.add('pd-loading')}catch(e){}</script>
+</head><body>
 <header><div class="w">
   <div class="nav">
     <div class="logo" aria-label="KNBTech"><span>KN</span><span>B</span><small>TECH</small></div>
@@ -196,6 +208,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <p class="sub" id="sub">Loading your projects…</p>
   <div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
 </div></header>
+<div class="pre" aria-hidden="true"><span></span></div>
 <section class="nb"><div class="w"><div class="panel">
   <h2>Up next</h2>
   <ul class="up" id="up"></ul>
@@ -452,7 +465,14 @@ async function refresh(){
     else{setStat('Couldn’t load from Todoist',true);note((e.message||'Something went wrong.')+' Check the project link in Todoist settings.',()=>showSetup())}
   }
   busy=false;
+  pre.main=true;pre.check();
 }
+
+/* ---------- first-load preloader: drop html.pd-loading (set in <head>) once the first load has finished, for good ---------- */
+const pre={main:false,leads:false,check(){if(pre.main&&pre.leads)reveal()}};
+function reveal(){document.documentElement.classList.remove('pd-loading')}
+document.addEventListener('pd:leads-loaded',()=>{pre.leads=true;pre.check()}); // from leads.js
+setTimeout(reveal,10000); // never hide the page for long if Todoist hangs
 
 /* ---------- build dashboard projects ---------- */
 function stepsFor(id){
@@ -538,7 +558,7 @@ function render(){
 /* ---------- setup ---------- */
 function projectFrom(v){v=String(v||'').trim();const m=v.match(/project\/(?:[^/?#]*-)?([A-Za-z0-9]+)(?:[/?#]|$)/);return m?m[1]:v}
 function showSetup(msg){
-  $('#setup').hidden=false;$('#stoken').value='';$('#sproject').value=projectId;
+  reveal();$('#setup').hidden=false;$('#stoken').value='';$('#sproject').value=projectId;
   $('#scancel').hidden=!token;$('#smsg').textContent=msg||'';$('#smsg').className='stat'+(msg?' err':'');
   if(!msg)setStat('');
   $('#stoken').focus();
