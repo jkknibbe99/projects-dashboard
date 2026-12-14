@@ -25,6 +25,26 @@ const post=api.post;
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const tierOfName=n=>{const m=String(n||'').trim().match(/^\$+/);return m?TIERS[3-Math.min(3,m[0].length)]:''};
 const tierRank=t=>t?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
+function allTags(x){
+  const raw=[...(x.labels||[]),...(x.legacy&&x.tier?[x.tier]:[])];
+  const tiers=[],rest=[],seen=new Set();
+  for(const s of raw){
+    const t=String(s||'').trim();if(!t)continue;
+    const k=t.toLowerCase();if(seen.has(k))continue;seen.add(k);
+    if(TIERS.includes(t))tiers.push(t);else rest.push(t);
+  }
+  tiers.sort((a,b)=>TIERS.indexOf(a)-TIERS.indexOf(b));
+  return [...tiers,...rest];
+}
+function parseTags(str){
+  const out=[],seen=new Set();
+  for(const s of String(str||'').split(',')){
+    const t=s.trim();if(!t)continue;
+    const k=t.toLowerCase();if(seen.has(k))continue;seen.add(k);
+    out.push(t);
+  }
+  return out;
+}
 
 let raw=null, pid='', ro=true, main=null, legacy=[], ideas=[], subsOf=new Map();
 let all=false, query='', plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0, editId=null;
@@ -60,18 +80,28 @@ function flushHeld(){if(held&&!drag&&!working&&!saving){const h=held;held=null;t
 const title=c=>{const m=c.match(/^\[(.*)\]\((\S+)\)$/s);return m?{text:m[1],url:https(m[2])}:{text:c,url:''}};
 const plain=c=>M().text(title(c).text);
 const pill=(t,tip)=>`<span class="tier t${tierRank(t)}"${tip?` title="${tip}"`:''}>${esc(t)}</span>`; // $$$ filled, $$ outlined, $ quiet
+function activeTag(){
+  const ql=query.trim().toLowerCase();
+  if(!ql)return '';
+  if(/^\${1,3}$/.test(ql))return ql;
+  if(ql.startsWith('#'))return ql.slice(1).trim();
+  if(ql.startsWith('tag:'))return ql.slice(4).trim();
+  return '';
+}
+const isTagFilter=tag=>{const a=activeTag();return !!a&&a===tag.toLowerCase()};
 function row(x){
   const rk=ideas.indexOf(x)+1;
   const t=title(x.content),subs=(subsOf.get(x.id)||[]).length;
   const meta=[x.legacy&&'in “'+x.legacy.name+'”',subs&&subs+' subtask'+(subs===1?'':'s')].filter(Boolean).map(esc).join(' · ');
   const canDrag=!ro&&!legacy.length&&!isSearching();
-  const tierSel=ro||x.legacy?'':`<label class="vh" for="idt-${esc(x.id)}">Money tier</label><select id="idt-${esc(x.id)}" data-idea-tier="${esc(x.id)}">${['',...TIERS].map(v=>`<option value="${v}"${v===x.tier?' selected':''}>${v||'No $'}</option>`).join('')}</select>`;
+  const tags=allTags(x);
   return `<li class="idi" data-idea="${esc(x.id)}">
     <button type="button" class="idh" data-idea-drag="${esc(x.id)}"${canDrag?'':' disabled'} aria-label="Rank ${rk}: ${esc(plain(x.content))}${canDrag?'. Drag, or press the up and down arrow keys, to move it':''}"><span class="grip" aria-hidden="true"></span><span class="rk">${rk}</span></button>
-    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}${x.tier?` ${pill(x.tier,'Money tier')}`:''}</b>
+    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}</b>
       ${meta?`<small>${meta}</small>`:''}
-      ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}</div>
-    ${ro?'':`<div class="ida">${tierSel}<button type="button" class="ghost" data-idea-edit="${esc(x.id)}">Edit</button><button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
+      ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}
+      ${tags.length?`<div class="idtags">${tags.map(tag=>`<button type="button" class="idtag${TIERS.includes(tag)?' tier t'+tierRank(tag):''}" data-idea-tag="${esc(tag)}" aria-pressed="${isTagFilter(tag)}" title="Filter by tag: ${esc(tag)}">${esc(tag)}</button>`).join('')}</div>`:''}</div>
+    ${ro?'':`<div class="ida"><button type="button" class="ghost ided" data-idea-edit="${esc(x.id)}" aria-label="Edit ${esc(plain(x.content))}" title="Edit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
   </li>`;
 }
 function drawMerge(){
@@ -90,7 +120,15 @@ function drawMerge(){
     <div class="row"><button type="button" class="btn" data-idea-merge${working?' disabled':''}>Merge ${lg.length} idea${lg.length===1?'':'s'}</button><button type="button" class="quiet" data-idea-plan>Cancel</button></div>`;
 }
 function matches(x,ql){
-  return [plain(x.content),x.desc,x.tier,x.labels.join(' '),x.legacy?x.legacy.name:''].join(' ').toLowerCase().includes(ql);
+  const tags=allTags(x).map(t=>t.toLowerCase());
+  if(/^\${1,3}$/.test(ql))return tags.includes(ql);
+  if(ql.startsWith('#')||ql.startsWith('tag:')){
+    const needle=(ql.startsWith('#')?ql.slice(1):ql.slice(4)).trim();
+    if(!needle)return true;
+    if(/^\${1,3}$/.test(needle))return tags.includes(needle);
+    return tags.some(t=>t.includes(needle));
+  }
+  return [plain(x.content),x.desc,...allTags(x),x.legacy?x.legacy.name:''].join(' ').toLowerCase().includes(ql);
 }
 function draw(){
   const box=$('#ideas');if(!box)return;
@@ -142,17 +180,9 @@ function move(id,to){ // to: new index in ideas[]
   const [x]=ideas.splice(i,1);ideas.splice(to,0,x);return true;
 }
 
-async function setTier(id,tier){
-  const x=ideas.find(y=>y.id===id);if(!x)return;
-  const labels=[...x.labels.filter(l=>!TIERS.includes(l)),...(tier?[tier]:[])];
-  const was={tier:x.tier,labels:x.labels};x.tier=tier;x.labels=labels;draw();
-  try{await post('/tasks/'+encodeURIComponent(id),{labels});api.refresh()}
-  catch(e){Object.assign(x,was);draw();fail('change the tier',e)}
-}
-
 function projectFrom(x){
   const t=title(x.content);
-  return {status:'active',touched:Date.now(),blurb:'',tags:[...new Set([...x.labels,...(x.tier?[x.tier]:[])])],
+  return {status:'active',touched:Date.now(),blurb:'',tags:allTags(x),
     links:t.url?[{label:'Link',url:t.url}]:[],notes:x.desc};
 }
 async function start(id){
@@ -186,12 +216,54 @@ function busy(id,on){document.querySelectorAll(`.idi[data-idea="${CSS.escape(id)
 
 function fdmsg(t,err){const m=$('#idfdmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
 function setFormBusy(on){if(!idform)return;for(const el of idform.querySelectorAll('input,select,textarea,button'))el.disabled=on}
+function customTagSuggestions(){
+  const counts=new Map();
+  for(const x of ideas){
+    for(const t of allTags(x)){
+      if(TIERS.includes(t))continue;
+      const k=t.toLowerCase();
+      const cur=counts.get(k);
+      if(cur)cur.count++;else counts.set(k,{tag:t,count:1});
+    }
+  }
+  return [...counts.values()].sort((a,b)=>b.count-a.count||a.tag.localeCompare(b.tag)).slice(0,12).map(v=>v.tag);
+}
+function syncPicks(){
+  const box=$('#idpicks');if(!box)return;
+  const cur=parseTags($('#idtags').value).map(t=>t.toLowerCase());
+  box.querySelectorAll('[data-id-pick]').forEach(b=>b.setAttribute('aria-pressed',String(cur.includes(b.dataset.idPick.toLowerCase()))));
+}
+function renderPicks(){
+  const box=$('#idpicks');if(!box)return;
+  const chips=[...TIERS,...customTagSuggestions()];
+  box.innerHTML=chips.map(tag=>`<button type="button" class="idpick${TIERS.includes(tag)?' tier t'+tierRank(tag):''}" data-id-pick="${esc(tag)}" aria-pressed="false">${esc(tag)}</button>`).join('');
+  syncPicks();
+}
+function togglePick(tag){
+  const cur=parseTags($('#idtags').value);
+  let next;
+  if(TIERS.includes(tag)){
+    const had=cur.includes(tag);
+    const rest=cur.filter(t=>!TIERS.includes(t));
+    next=had?rest:[tag,...rest];
+  }else{
+    const idx=cur.findIndex(t=>t.toLowerCase()===tag.toLowerCase());
+    if(idx>=0)cur.splice(idx,1);else cur.push(tag);
+    next=cur;
+  }
+  $('#idtags').value=next.join(', ');
+  syncPicks();
+}
 function openAdd(){
   if(ro||working||!iddlg||!idform)return;
   editId=null;
   $('#idtitle').textContent='New idea';
   $('#idsave').textContent='Add idea';
-  idform.reset();fdmsg('');setFormBusy(false);iddlg.showModal();$('#idname').focus();
+  idform.reset();
+  $('#idrankwrap').hidden=true;
+  iddlg.classList.remove('can-rank');
+  renderPicks();
+  fdmsg('');setFormBusy(false);iddlg.showModal();$('#idname').focus();
 }
 function openEdit(id){
   if(ro||working||!iddlg||!idform)return;
@@ -202,10 +274,18 @@ function openEdit(id){
   const t=title(x.content);
   $('#idname').value=t.text;
   $('#idurl').value=t.url;
-  $('#idtier').value=x.tier||'';
+  $('#idtags').value=(!x.legacy?allTags(x):x.labels).join(', ');
   $('#iddesc').value=x.desc||'';
+  const canRank=!legacy.length&&!x.legacy&&ideas.length>1;
+  $('#idrankwrap').hidden=!canRank;
+  iddlg.classList.toggle('can-rank',canRank);
+  if(canRank){
+    $('#idrank').max=String(ideas.length);
+    $('#idrank').value=String(ideas.indexOf(x)+1);
+    $('#idrankmax').textContent='(1–'+ideas.length+')';
+  }
+  renderPicks();
   fdmsg('');setFormBusy(false);
-  if(x.legacy)$('#idtier').disabled=true;
   iddlg.showModal();$('#idname').focus();
 }
 
@@ -215,7 +295,7 @@ async function submitForm(e){
   const rawName=$('#idname').value.trim();
   if(!rawName){fdmsg('Give the idea a name first.',true);$('#idname').focus();return}
   const cleanName=rawName.replace(/\s+/g,' ');
-  const tier=$('#idtier').value;
+  const parsedTags=parseTags($('#idtags').value);
   const rawUrl=$('#idurl').value.trim();
   let url='';
   if(rawUrl){
@@ -228,34 +308,59 @@ async function submitForm(e){
   if(editId!==null){
     const x=ideas.find(y=>y.id===editId);
     if(!x){fdmsg('That idea is no longer in the list.',true);return}
+    const canRank=!$('#idrankwrap').hidden;
+    const oldIdx=ideas.indexOf(x);
+    let newIdx=oldIdx,rankNum=oldIdx+1;
+    if(canRank){
+      const rawRank=$('#idrank').value.trim();
+      rankNum=Number(rawRank);
+      if(!/^\d+$/.test(rawRank)||!Number.isInteger(rankNum)||rankNum<1||rankNum>ideas.length){
+        fdmsg(`Rank must be a whole number from 1 to ${ideas.length}.`,true);$('#idrank').focus();return;
+      }
+      newIdx=rankNum-1;
+    }
     working=true;setFormBusy(true);fdmsg('Saving to Todoist…');
     try{
-      const body={content,description:desc};
-      const labels=x.legacy?null:[...x.labels.filter(l=>!TIERS.includes(l)),...(tier?[tier]:[])];
-      if(!x.legacy)body.labels=labels;
-      await post('/tasks/'+encodeURIComponent(editId),body);
-      x.content=content;x.desc=desc;
-      if(!x.legacy){x.tier=tier;x.labels=labels}
-      working=false;setFormBusy(false);iddlg.close();msg('');
-      api.toast('Saved “'+cleanName+'”.');
-      held=null;draw();api.refresh();
+      await post('/tasks/'+encodeURIComponent(editId),{content,description:desc,labels:parsedTags});
+      x.content=content;x.desc=desc;x.labels=parsedTags;
+      x.tier=TIERS.find(t=>parsedTags.includes(t))||(x.legacy?x.legacy.tier:'');
     }catch(err){
       working=false;setFormBusy(false);
-      if(x.legacy)$('#idtier').disabled=true;
       fdmsg('Couldn’t save that idea. '+((err&&err.message)||''),true);
-      flushHeld();
+      flushHeld();return;
     }
+    let moved=false;
+    if(canRank&&newIdx!==oldIdx){
+      const newIds=ideas.filter(y=>!y.legacy).map(y=>y.id);
+      const from=newIds.indexOf(editId);
+      if(from>=0){const [id]=newIds.splice(from,1);newIds.splice(newIdx,0,id)}
+      try{
+        await reorder(newIds);
+        move(editId,newIdx);
+        ideas.forEach((y,i)=>y.order=i);
+        moved=true;
+      }catch(err){
+        working=false;setFormBusy(false);
+        fdmsg('Saved the idea, but couldn’t move it to rank '+rankNum+'. '+((err&&err.message)||''),true);
+        held=null;draw();
+        return;
+      }
+    }
+    working=false;setFormBusy(false);iddlg.close();msg('');
+    api.toast('Saved “'+cleanName+'”'+(moved?' (moved to #'+rankNum+')':'')+'.');
+    held=null;draw();api.refresh();
     return;
   }
+  const tier=TIERS.find(t=>parsedTags.includes(t))||'';
   working=true;setFormBusy(true);fdmsg('Saving to Todoist…');
   try{
     const sid=await ensureMain();
     const body={content,project_id:pid,section_id:sid};
     if(desc)body.description=desc;
-    if(tier)body.labels=[tier];
+    if(parsedTags.length)body.labels=parsedTags;
     const created=await post('/tasks',body); // new ideas go to the bottom; drag them up
     if(created&&created.id){
-      const item={id:String(created.id),content,desc,labels:tier?[tier]:[],tier,sectionId:sid,legacy:null,
+      const item={id:String(created.id),content,desc,labels:parsedTags,tier,sectionId:sid,legacy:null,
         order:ideas.length?Math.max(...ideas.map(x=>x.order))+1:0};
       const idx=ideas.findIndex(x=>x.legacy);
       if(idx<0)ideas.push(item);else ideas.splice(idx,0,item);
@@ -334,8 +439,18 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- events ---------- */
 $('#idq')?.addEventListener('input',e=>{query=e.target.value;draw()});
+$('#idtags')?.addEventListener('input',syncPicks);
 document.addEventListener('click',e=>{
   if(e.target.closest('#idmore')){all=!all;draw();return}
+  const tg=e.target.closest('[data-idea-tag]');
+  if(tg){
+    const tag=tg.dataset.ideaTag;
+    query=isTagFilter(tag)?'':(TIERS.includes(tag)?tag:'#'+tag);
+    const inp=$('#idq');if(inp)inp.value=query;
+    draw();return;
+  }
+  const pk=e.target.closest('[data-id-pick]');
+  if(pk&&!ro){togglePick(pk.dataset.idPick);return}
   if(ro)return;
   if(e.target.closest('#idnew')){openAdd();return}
   const ed=e.target.closest('[data-idea-edit]');if(ed){openEdit(ed.dataset.ideaEdit);return}
@@ -344,7 +459,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-idea-plan]')){plan=!plan;drawMerge();return}
   if(e.target.closest('[data-idea-merge]')){merge();return}
   const idb=e.target.closest('.idb');
-  if(idb&&!e.target.closest('a')){
+  if(idb&&!e.target.closest('a,[data-idea-tag]')){
     const sel=window.getSelection&&window.getSelection();
     if(!sel||!String(sel)){
       const li=idb.closest('.idi');
@@ -352,7 +467,6 @@ document.addEventListener('click',e=>{
     }
   }
 });
-document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closest('[data-idea-tier]');if(t&&!ro)setTier(t.dataset.ideaTier,t.value)});
 if(idform)idform.addEventListener('submit',submitForm);
 if($('#idcancel'))$('#idcancel').addEventListener('click',()=>{if(!working&&iddlg)iddlg.close()});
 if(iddlg){

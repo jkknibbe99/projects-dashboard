@@ -128,7 +128,7 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 #ideas[hidden]{display:none}
 .idq{margin-bottom:14px}.idq[hidden]{display:none}
 .idl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-/* row: [grip + rank] [title, meta, description] [tier, Start, Dismiss]. The 44px handle and controls are pulled up by
+/* row: [grip + rank] [title, meta, description, tags] [Edit, Start, Dismiss]. The 44px handle and controls are pulled up by
    (44px - one 26px title line)/2 so their centres sit on the title's first line. */
 .idi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:16px 16px 16px 8px;transition:border-color .2s,box-shadow .2s}
 .idi.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
@@ -149,8 +149,24 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .tier.t1{border-color:var(--line);color:var(--mute)}
 .ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-9px 0}
 .ida button{font-size:17px;min-height:44px}
+.ida .ided{display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0;flex:none}
 .ida .ldx{padding:2px 12px 0}
-.ida select{width:auto;min-height:44px;font-size:17px;padding:4px 36px 2px 12px;background-position:right 12px center}
+.idtags{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.idtag{font-size:15px;font-weight:400;line-height:1.2;min-height:30px;padding:3px 10px 2px;border-radius:999px;border:1px solid var(--ac);color:var(--act);background:transparent}
+.idtag.tier{font-weight:700;margin-left:0;vertical-align:baseline}
+.idtag.tier.t3{background:var(--acf);border-color:var(--acf);color:#fff}
+.idtag.tier.t1{border-color:var(--line);color:var(--mute)}
+.idtag[aria-pressed=true]{background:rgba(23,150,122,.22);border-color:var(--act);color:#fff}
+.idtag.tier.t3[aria-pressed=true]{box-shadow:0 0 0 2px #fff}
+.idtag.tier.t1[aria-pressed=true]{background:rgba(255,255,255,.1);border-color:var(--act);color:#fff}
+.idpicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.idpick{font-size:15px;font-weight:400;line-height:1.2;min-height:32px;padding:4px 11px 3px;border-radius:999px;border:1px solid var(--line);color:var(--mute);background:transparent}
+.idpick.tier{font-weight:700;letter-spacing:.5px;border-color:var(--ac);color:var(--act)}
+.idpick.tier.t1{border-color:var(--line);color:var(--mute)}
+.idpick[aria-pressed=true]{background:rgba(23,150,122,.22);border-color:var(--act);color:#fff}
+.idpick.tier.t3[aria-pressed=true]{background:var(--acf);border-color:var(--acf);color:#fff}
+#idrankwrap[hidden]{display:none}
+#iddlg:not(.can-rank) #idmeta{grid-template-columns:minmax(0,1fr)}
 #ideas .phead{position:relative}
 #ideas:not(.shut) .phead{border-bottom:2px solid var(--ac);margin-bottom:16px}
 #ideas:not(.shut) h2{border-bottom:0;margin-bottom:0}
@@ -277,6 +293,8 @@ dialog:focus-visible{outline:none}
   .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
   .nx:hover{background:rgba(23,150,122,.12)}
   .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
+  .idtag:hover,.idpick:hover{background:rgba(23,150,122,.15);color:#fff}
+  .idtag.tier.t3:hover{background:var(--acf);filter:brightness(90%);color:#fff}
   .rh:hover{background:rgba(23,150,122,.12);color:var(--act)}
   .th:hover{background:rgba(23,150,122,.12);color:var(--act)}
   .grid.rdrag .card:hover{transform:none}.grid.rdrag .card:not(.drag):hover{box-shadow:none;border-color:var(--edge)}
@@ -406,7 +424,7 @@ dialog:focus-visible{outline:none}
   <div class="pb" id="idb">
     <div class="idq" id="idqw" hidden>
       <label class="vh" for="idq">Search project ideas</label>
-      <input id="idq" type="search" placeholder="Search ideas…" autocomplete="off">
+      <input id="idq" type="search" placeholder="Search ideas or #tag…" autocomplete="off">
     </div>
     <div id="idmig"></div>
     <ol class="idl" id="idlist"></ol>
@@ -489,13 +507,13 @@ dialog:focus-visible{outline:none}
       <label class="f">Idea
         <input id="idname" placeholder="What’s the idea?" autocomplete="off">
       </label>
-      <div class="row2">
-        <label class="f">Money tier
-          <select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
-        </label>
-        <label class="f">Link
-          <input id="idurl" type="url" placeholder="https://… (optional)" autocomplete="off" spellcheck="false">
-        </label>
+      <label class="f">Tags <small>Separate with commas</small>
+        <input id="idtags" placeholder="$$$, woodworking, electronics" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="idpicks" id="idpicks" role="group" aria-label="Quick tags"></div>
+      <div class="row2" id="idmeta">
+        <label class="f" id="idrankwrap"><span>Rank <small id="idrankmax"></small></span><input id="idrank" type="number" min="1" step="1" inputmode="numeric"></label>
+        <label class="f">Link<input id="idurl" type="url" placeholder="https://… (optional)" autocomplete="off" spellcheck="false"></label>
       </div>
       <label class="f">Notes
         <textarea id="iddesc" rows="4" placeholder="Details, rough scope, why it’s worth doing…"></textarea>
