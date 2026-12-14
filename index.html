@@ -108,14 +108,14 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 /* Project ideas (logic in ideas.js): one ranked list, dragged into order by the handle */
 #ideas h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 #ideas h2 small{font-size:18px;font-weight:400;color:var(--mute)}
-#ideas h2 .tdl{font-size:18px;margin-left:auto}
+#ideas h2 .tdl{font-size:18px;margin-left:auto;padding:13px 0;margin-block:-13px}
 #ideas[hidden]{display:none}
 .idl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .idi{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:12px 16px 12px 10px}
 .idi.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
-.idh{flex:none;min-width:44px;min-height:44px;padding:2px 6px 0;border-radius:12px;font-size:17px;color:var(--ac);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.idh{flex:none;min-width:44px;min-height:44px;padding:2px 6px 0;border-radius:12px;font-size:17px;color:var(--act);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 .idh::before{content:'⋮⋮';font-size:14px;letter-spacing:-3px;color:var(--mute);margin-bottom:2px}
-.idh:disabled{cursor:default}.idh:disabled::before{content:none}
+.idh:disabled{cursor:default;opacity:1;color:var(--mute)}.idh:disabled::before{content:none}
 .idi.drag .idh{cursor:grabbing}
 .idb{flex:1;display:grid;gap:4px}
 .idb b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
@@ -123,8 +123,8 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .idb small{font-size:17px;color:var(--mute)}
 .tier{display:inline-block;font-size:15px;font-weight:700;padding:1px 10px 0;border-radius:999px;border:1px solid var(--amber);color:var(--amber);margin-left:8px;vertical-align:2px}
 .ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none}
-.ida button{font-size:17px;min-height:40px}
-.ida select{width:auto;min-height:40px;font-size:17px;padding:4px 10px 2px}
+.ida button{font-size:17px;min-height:44px}
+.ida select{width:auto;min-height:44px;font-size:17px;padding:4px 10px 2px}
 .idadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .idadd input{flex:1 1 240px;width:auto}.idadd select{width:auto;flex:none}
 .idmig{margin-bottom:14px;padding:14px 16px;border:1px dashed var(--ac);border-radius:15px;display:grid;gap:10px}
