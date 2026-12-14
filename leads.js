@@ -9,17 +9,24 @@
      Posted: 2026-12-12T07:00-05:00
      (blank line, then a snippet of the post)
    Dismiss closes the task. Make project adds a section to the dashboard's Todoist project, then closes the task.
+   Maybe adds the Todoist label "maybe" to the task. The task stays in the Leads section, so Lead Finder (which dedupes
+   only against its own seen.json) is unaffected. Those leads show in a collapsed "Maybe" group; Back to new removes the label.
+   Maybe, Back to new and Dismiss offer Undo through index.html's toast (window.pdToast).
+   While index.html shows a backup file (its "Back to live Todoist" button, #blive, is visible) the panel is hidden.
    Uses the token and project saved by index.html; the panel stays hidden without a token or a "Leads" section.
    index.html's take() leaves that section out of the project cards.
    All Todoist text is untrusted: escaped with esc(), and only https:// links are made. */
 (()=>{
-const API='https://api.todoist.com/api/v1', LEADS='Leads', DEFAULT_PROJECT='6RCV9m895gmfwxxr', POLL=5*60000, SHOW=6;
+const API='https://api.todoist.com/api/v1', LEADS='Leads', MAYBE='maybe', DEFAULT_PROJECT='6RCV9m895gmfwxxr', POLL=5*60000, SHOW=6;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const token=()=>get('pd-todoist-token'), dashProject=()=>get('pd-todoist-project')||DEFAULT_PROJECT;
 const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 let leads=[], leadsSection=null, all=false, busy=false;
+const isMaybe=l=>l.labels.some(x=>x.toLowerCase()===MAYBE);
+const inBackup=()=>{const b=document.getElementById('blive');return !!b&&!b.hidden};
+const toast=(m,undo)=>{if(typeof window.pdToast==='function')window.pdToast(m,undo);else msg(m)};
 
 async function T(path,opts={}){
   const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token(),...(opts.body?{'Content-Type':'application/json'}:{})}});
@@ -45,7 +52,8 @@ function parse(t){
   const blank=d.indexOf('\n\n');
   return {id:String(t.id), title:m?m[1]:c, url:https(m?m[2]:f('URL'))||https(f('URL')),
     score:sc?+sc[1]:0, source:f('Source'), where:f('Where'), why:f('Why'), posted:Date.parse(f('Posted'))||0,
-    added:Date.parse(t.added_at||'')||0, snippet:blank>=0?d.slice(blank+2).trim():'', fromFinder:head.includes('**Lead Finder**')};
+    added:Date.parse(t.added_at||'')||0, snippet:blank>=0?d.slice(blank+2).trim():'', fromFinder:head.includes('**Lead Finder**'),
+    labels:Array.isArray(t.labels)?t.labels.map(String):[]};
 }
 const ago=t=>{if(!t)return '';const d=Math.round((Date.now()-t)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
 
@@ -74,18 +82,23 @@ function card(l){
     ${meta?`<small>${meta}${when?' · '+esc(when):''}</small>`:when?`<small>${esc(when)}</small>`:''}
     ${l.why?`<div class="tags">${l.why.split('|').map(s=>s.trim()).filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}</div>`:''}
     ${l.snippet?`<p class="ldp">${esc(l.snippet.length>220?l.snippet.slice(0,220)+'…':l.snippet)}</p>`:''}
-    <div class="lda"><button type="button" class="ghost" data-lead-proj="${esc(l.id)}">Make project</button><button type="button" class="ldx" data-lead-x="${esc(l.id)}">Dismiss</button></div>
+    <div class="lda"><button type="button" class="ghost" data-lead-proj="${esc(l.id)}">Make project</button>${isMaybe(l)
+      ?`<button type="button" class="ghost" data-lead-new="${esc(l.id)}">Back to new</button>`
+      :`<button type="button" class="ghost" data-lead-maybe="${esc(l.id)}">Maybe</button>`}<button type="button" class="ldx" data-lead-x="${esc(l.id)}">Dismiss</button></div>
   </li>`;
 }
 function draw(){
   const box=$('#leads');if(!box)return;
-  box.hidden=!token()||!leadsSection;
+  box.hidden=!token()||!leadsSection||inBackup();
   if(box.hidden)return;
-  $('#ldn').textContent=leads.length?leads.length+' open':'';
+  const fresh=leads.filter(l=>!isMaybe(l)), maybe=leads.filter(isMaybe);
+  $('#ldn').textContent=[fresh.length&&fresh.length+' new',maybe.length&&maybe.length+' maybe'].filter(Boolean).join(' · ');
   $('#ldtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(dashProject());
-  const list=all?leads:leads.slice(0,SHOW);
-  $('#ldlist').innerHTML=leads.length?list.map(card).join(''):'<li class="lde">No open leads. Lead Finder checks Craigslist and Freelancer every morning at 7.</li>';
-  const more=$('#ldmore');more.hidden=leads.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${leads.length}`;
+  const list=all?fresh:fresh.slice(0,SHOW);
+  $('#ldlist').innerHTML=fresh.length?list.map(card).join(''):`<li class="lde">No ${maybe.length?'new':'open'} leads. Lead Finder checks Craigslist and Freelancer every morning at 7.</li>`;
+  const more=$('#ldmore');more.hidden=fresh.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${fresh.length}`;
+  const mb=$('#ldmaybe');
+  if(mb){mb.hidden=!maybe.length;$('#ldmn').textContent=maybe.length?'('+maybe.length+')':'';$('#ldmlist').innerHTML=maybe.map(card).join('')}
 }
 function msg(t,err){const m=$('#ldmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
 
@@ -101,26 +114,48 @@ function projectDescription(l){
   return out.join('\n');
 }
 
+const btnsFor=id=>[...document.querySelectorAll(['x','proj','maybe','new'].map(k=>`[data-lead-${k}="${CSS.escape(id)}"]`).join(','))];
 async function act(id,make){
-  const l=leads.find(x=>x.id===id);if(!l)return;
-  const btns=[...document.querySelectorAll(`[data-lead-x="${CSS.escape(id)}"],[data-lead-proj="${CSS.escape(id)}"]`)];
+  const l=leads.find(x=>x.id===id);if(!l||inBackup())return;
+  const btns=btnsFor(id);
   btns.forEach(b=>b.disabled=true);
   try{
     if(make)await post('/sections',{name:l.title.slice(0,120),project_id:dashProject(),description:projectDescription(l)});
     await post('/tasks/'+encodeURIComponent(id)+'/close');
     leads=leads.filter(x=>x.id!==id);draw();
     if(make){msg('Added “'+l.title+'” to your projects as an Idea.');window.dispatchEvent(new Event('pd:refresh'))}
-    else msg('Dismissed “'+l.title+'”.');
+    else toast('Dismissed “'+l.title+'”.',()=>undismiss(l));
+  }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
+}
+async function undismiss(l){
+  try{
+    await post('/tasks/'+encodeURIComponent(l.id)+'/reopen');
+    if(!leads.some(x=>x.id===l.id)){leads.push(l);leads.sort((a,b)=>b.score-a.score||(b.posted||b.added)-(a.posted||a.added))}
+    msg('');draw();
+  }catch(e){msg('Couldn’t bring that lead back. '+(e.message||''),true)}
+}
+/* Maybe = the Todoist label "maybe" on the lead's task; any other labels are kept */
+async function setMaybe(id,on,undoing){
+  const l=leads.find(x=>x.id===id);if(!l||inBackup()||isMaybe(l)===on)return;
+  const btns=btnsFor(id);btns.forEach(b=>b.disabled=true);
+  const labels=on?[...l.labels,MAYBE]:l.labels.filter(x=>x.toLowerCase()!==MAYBE);
+  try{
+    await post('/tasks/'+encodeURIComponent(id),{labels});
+    l.labels=labels;msg('');draw();
+    if(!undoing)toast((on?'Saved as Maybe: “':'Back to new: “')+l.title+'”.',()=>setMaybe(id,!on,true));
   }catch(e){msg('Couldn’t update that lead. '+(e.message||''),true);btns.forEach(b=>b.disabled=false)}
 }
 
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-lead-x]');if(x){act(x.dataset.leadX,false);return}
   const p=e.target.closest('[data-lead-proj]');if(p){act(p.dataset.leadProj,true);return}
+  const m=e.target.closest('[data-lead-maybe]');if(m){setMaybe(m.dataset.leadMaybe,true);return}
+  const n=e.target.closest('[data-lead-new]');if(n){setMaybe(n.dataset.leadNew,false);return}
   if(e.target.closest('#ldmore')){all=!all;draw()}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load()});
 document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(load,0)});
+{const b=document.getElementById('blive');if(b)new MutationObserver(()=>draw()).observe(b,{attributes:true,attributeFilter:['hidden']})} // backup viewer on/off
 draw();load();setInterval(load,POLL);
 })();

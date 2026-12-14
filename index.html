@@ -93,6 +93,14 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .lda button{font-size:17px;min-height:40px}
 .lde{color:var(--mute)}
 #ldmore{margin-top:14px}
+#ldmaybe{margin-top:18px;border-top:1px solid var(--edge);padding-top:6px}
+#ldmaybe[hidden]{display:none}
+#ldmaybe summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;color:var(--ac)}
+#ldmaybe summary::before{content:'▸';font-size:16px}
+#ldmaybe[open] summary::before{content:'▾'}
+#ldmaybe summary::-webkit-details-marker{display:none}
+#ldmaybe summary small{font-size:18px;font-weight:400;color:var(--mute)}
+#ldmaybe .ldl{margin-top:8px}
 
 /* Setup */
 .setup{margin:var(--gap) 0 0}
@@ -219,6 +227,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <h2>Leads <small id="ldn"></small><a class="tdl" id="ldtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
   <ul class="ldl" id="ldlist"></ul>
   <button type="button" class="ghost" id="ldmore" hidden></button>
+  <details id="ldmaybe" hidden><summary>Maybe <small id="ldmn"></small></summary><ul class="ldl" id="ldmlist"></ul></details>
   <div class="stat" id="ldmsg" role="status"></div>
 </div></div></section>
 <script src="leads.js" defer></script>
@@ -671,6 +680,7 @@ function toast(msg,undo){
   $('#tmsg').textContent=msg;undoFn=undo;$('#tundo').hidden=!undo;$('#toast').hidden=false;
   clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},7000);
 }
+window.pdToast=toast; // leads.js uses it for Undo
 $('#tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
 
 /* ---------- page events ---------- */

@@ -14,7 +14,7 @@ A dashboard for personal projects, built on Todoist and nothing else.
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app: HTML, CSS and JavaScript in one file |
-| `leads.js` | The Leads panel: open tasks of the "Leads" section in the dashboard's Todoist project (Side Projects), filed by Lead Finder (`C:\Users\jkkni\LeadFinder`). Dismiss a lead, or make it a dashboard project |
+| `leads.js` | The Leads panel: open tasks of the "Leads" section in the dashboard's Todoist project (Side Projects), filed by Lead Finder (`C:\Users\jkkni\LeadFinder`). Dismiss a lead, save it as Maybe (the Todoist label `maybe`; shown in a collapsed Maybe group), or make it a dashboard project |
 | `dashboard.ico` | Desktop shortcut icon |
 | `start-dashboard.cmd` | What the desktop icon runs: pulls the backup repo, then opens the locally served dashboard |
 
