@@ -19,6 +19,7 @@ const api=window.pdApi; if(!api)return;
 const MAIN='Project ideas', TIERS=['$$$','$$','$'], SHOW=8;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=()=>window.pdMd||{html:(s,o)=>esc(s),text:s=>String(s??'')}; // markdown helper from index.html
 const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 const post=api.post;
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -55,7 +56,7 @@ function flushHeld(){if(held&&!drag&&!working&&!saving){const h=held;held=null;t
 
 /* ---------- render ---------- */
 const title=c=>{const m=c.match(/^\[(.*)\]\((\S+)\)$/s);return m?{text:m[1],url:https(m[2])}:{text:c,url:''}};
-const plain=c=>title(c).text;
+const plain=c=>M().text(title(c).text);
 function row(x,i){
   const t=title(x.content),subs=(subsOf.get(x.id)||[]).length;
   const meta=[x.legacy&&'in “'+x.legacy.name+'”',subs&&subs+' subtask'+(subs===1?'':'s')].filter(Boolean).map(esc).join(' · ');
@@ -63,9 +64,9 @@ function row(x,i){
   const tierSel=ro||x.legacy?'':`<label class="vh" for="idt-${esc(x.id)}">Money tier</label><select id="idt-${esc(x.id)}" data-idea-tier="${esc(x.id)}">${['',...TIERS].map(v=>`<option value="${v}"${v===x.tier?' selected':''}>${v||'No $'}</option>`).join('')}</select>`;
   return `<li class="idi" data-idea="${esc(x.id)}">
     <button type="button" class="idh" data-idea-drag="${esc(x.id)}"${canDrag?'':' disabled'} aria-label="Rank ${i+1}: ${esc(plain(x.content))}${canDrag?'. Drag, or press the up and down arrow keys, to move it':''}">${i+1}</button>
-    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.text)} ↗</a>`:esc(t.text)}${x.tier?`<span class="tier" title="Money tier">${esc(x.tier)}</span>`:''}</b>
+    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}${x.tier?`<span class="tier" title="Money tier">${esc(x.tier)}</span>`:''}</b>
       ${meta?`<small>${meta}</small>`:''}
-      ${x.desc?`<p class="ldp">${esc(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}</div>
+      ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}</div>
     ${ro?'':`<div class="ida">${tierSel}<button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
   </li>`;
 }
