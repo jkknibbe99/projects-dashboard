@@ -19,3 +19,49 @@ A dashboard for personal projects, built on Todoist and nothing else.
 | `start-dashboard.cmd` | What the desktop icon runs: pulls the backup repo, then opens the site |
 
 Publishing: GitHub Pages serves `main` from the repository root. Push to `main` and the site updates in about a minute.
+
+## Run it locally over Tailscale
+
+The dashboard runs on a PC you own and is reached from your other devices over [Tailscale](https://tailscale.com). A small static server, `local/serve.py` (Python 3 standard library only), listens on `127.0.0.1` only. `tailscale serve` publishes it to your tailnet over HTTPS, so it's never on the LAN or the internet. It serves only the app's own files (no `.git`, `data/` or token files) and tells browsers to revalidate them, so a `git pull` in the checkout updates the app on the next reload.
+
+**One-time setup (Windows):**
+
+1. Install Python 3 and Tailscale, and sign in. In the Tailscale admin console, under DNS, turn on MagicDNS and HTTPS certificates.
+2. Start the server and make it start at log-on, with no console window. From the repo folder, run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File local\dashboard-server.ps1 install
+   ```
+   This adds a per-user Task Scheduler task, "Projects Dashboard server" (no admin needed). It runs `pythonw local\serve.py` at log-on, then checks every 5 minutes and starts the server again if it has stopped. The defaults are port `8787` and this checkout; `-Port` and `-Root` change them.
+3. Publish it to your tailnet. This is saved by Tailscale and survives reboots:
+   ```powershell
+   tailscale serve --bg http://127.0.0.1:8787
+   ```
+   `tailscale serve status` shows the address: `https://<machine>.<tailnet>.ts.net/`.
+
+**Day to day:** `local\dashboard-server.ps1 status | start | stop | uninstall`. `stop` lasts only until the next 5-minute check; `uninstall` removes the task. To update the app, `git pull` in the checkout.
+
+**On each device** (phone, other laptops on the same tailnet): with Tailscale connected, open the `https://….ts.net/` address and paste your Todoist token once. The token is saved per address, so keep using the same one.
+- iPhone: open it in Safari, tap Share, then **Add to Home Screen**.
+- Android or desktop Chrome/Edge: use the menu, then **Install app** (or **Add to Home screen**).
+
+**Staying reachable:** the dashboard is only reachable while the host PC is awake and signed in. Sleep (including Modern Standby) suspends the server. On a laptop, keep it plugged in and set "When I close the lid" to *Do nothing* on power, either in Control Panel → Power Options or with `powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0` and then `powercfg /setactive SCHEME_CURRENT`. Sleep after a reboot isn't a problem: the task starts again when you sign in.
+
+### Later: Raspberry Pi (or any Linux box)
+
+The same files work there. Clone the repo (for example to `/home/pi/hobby-dashboard`), install Tailscale, and run `sudo tailscale up`. Then add a systemd unit, `/etc/systemd/system/projects-dashboard.service`:
+
+```ini
+[Unit]
+Description=Projects Dashboard static server
+After=network.target
+
+[Service]
+User=pi
+ExecStart=/usr/bin/python3 /home/pi/hobby-dashboard/local/serve.py --port 8787
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Run `sudo systemctl enable --now projects-dashboard`, then `sudo tailscale serve --bg http://127.0.0.1:8787`. The Pi gets its own `.ts.net` address, so on each device you open the new address and paste your Todoist token once more.
