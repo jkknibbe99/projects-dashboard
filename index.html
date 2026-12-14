@@ -138,6 +138,7 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .idh:disabled{cursor:default;opacity:1;color:var(--mute)}.idh:disabled .grip{display:none}
 .idi.drag .idh{cursor:grabbing;background:rgba(23,150,122,.18)}.idi.drag .idh .grip{color:var(--act)}
 .idb{display:grid;gap:4px;min-width:0}
+#ideas.can-add .idb{cursor:pointer}
 .idb b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
 .idb b a{text-decoration:none}
 .idb small{font-size:17px;color:var(--mute)}
@@ -474,7 +475,7 @@ dialog:focus-visible{outline:none}
     <button type="button" class="ghost" id="ddone">Archive instead</button>
   </div>
 </dialog>
-<!-- Add idea dialog (logic in ideas.js) -->
+<!-- Add / edit idea dialog (logic in ideas.js) -->
 <dialog id="iddlg" aria-labelledby="idtitle">
   <form id="idform" method="dialog" novalidate>
     <div class="dh"><h2 id="idtitle">New idea</h2></div>

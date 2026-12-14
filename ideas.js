@@ -27,7 +27,7 @@ const tierOfName=n=>{const m=String(n||'').trim().match(/^\$+/);return m?TIERS[3
 const tierRank=t=>t?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
 
 let raw=null, pid='', ro=true, main=null, legacy=[], ideas=[], subsOf=new Map();
-let all=false, query='', plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0;
+let all=false, query='', plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0, editId=null;
 const isSearching=()=>!!query.trim();
 const iddlg=$('#iddlg'), idform=$('#idform');
 
@@ -71,7 +71,7 @@ function row(x){
     <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}${x.tier?` ${pill(x.tier,'Money tier')}`:''}</b>
       ${meta?`<small>${meta}</small>`:''}
       ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}</div>
-    ${ro?'':`<div class="ida">${tierSel}<button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
+    ${ro?'':`<div class="ida">${tierSel}<button type="button" class="ghost" data-idea-edit="${esc(x.id)}">Edit</button><button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
   </li>`;
 }
 function drawMerge(){
@@ -104,8 +104,10 @@ function draw(){
   drawMerge();
   const list=all?filtered:filtered.slice(0,SHOW);
   const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist .idh'); // keep keyboard focus on the handle across redraws
+  const fe=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist [data-idea-edit]');
   $('#idlist').innerHTML=!ideas.length?`<li class="lde">No ideas yet.${ro?'':' Press Add above.'}</li>`:list.length?list.map(row).join(''):`<li class="lde">No ideas match “${esc(q)}”.</li>`;
   if(fh){const f=document.querySelector(`.idh[data-idea-drag="${CSS.escape(fh.dataset.ideaDrag)}"]`);if(f&&!f.disabled)f.focus()}
+  if(fe){const f=document.querySelector(`[data-idea-edit="${CSS.escape(fe.dataset.ideaEdit)}"]`);if(f)f.focus()}
   const more=$('#idmore');more.hidden=filtered.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${filtered.length}`;
   const addBtn=$('#idnew');
   if(addBtn)addBtn.hidden=ro;
@@ -184,9 +186,30 @@ function busy(id,on){document.querySelectorAll(`.idi[data-idea="${CSS.escape(id)
 
 function fdmsg(t,err){const m=$('#idfdmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
 function setFormBusy(on){if(!idform)return;for(const el of idform.querySelectorAll('input,select,textarea,button'))el.disabled=on}
-function openAdd(){if(ro||working||!iddlg||!idform)return;idform.reset();fdmsg('');setFormBusy(false);iddlg.showModal();$('#idname').focus()}
+function openAdd(){
+  if(ro||working||!iddlg||!idform)return;
+  editId=null;
+  $('#idtitle').textContent='New idea';
+  $('#idsave').textContent='Add idea';
+  idform.reset();fdmsg('');setFormBusy(false);iddlg.showModal();$('#idname').focus();
+}
+function openEdit(id){
+  if(ro||working||!iddlg||!idform)return;
+  const x=ideas.find(y=>y.id===id);if(!x)return;
+  editId=x.id;
+  $('#idtitle').textContent='Edit idea';
+  $('#idsave').textContent='Save';
+  const t=title(x.content);
+  $('#idname').value=t.text;
+  $('#idurl').value=t.url;
+  $('#idtier').value=x.tier||'';
+  $('#iddesc').value=x.desc||'';
+  fdmsg('');setFormBusy(false);
+  if(x.legacy)$('#idtier').disabled=true;
+  iddlg.showModal();$('#idname').focus();
+}
 
-async function submitAdd(e){
+async function submitForm(e){
   e.preventDefault();
   if(ro||working)return;
   const rawName=$('#idname').value.trim();
@@ -202,6 +225,28 @@ async function submitAdd(e){
   }
   const desc=$('#iddesc').value.replace(/\r/g,'').trim();
   const content=url?`[${cleanName.replace(/\]\(/g,'] (')}](${url})`:cleanName;
+  if(editId!==null){
+    const x=ideas.find(y=>y.id===editId);
+    if(!x){fdmsg('That idea is no longer in the list.',true);return}
+    working=true;setFormBusy(true);fdmsg('Saving to Todoist…');
+    try{
+      const body={content,description:desc};
+      const labels=x.legacy?null:[...x.labels.filter(l=>!TIERS.includes(l)),...(tier?[tier]:[])];
+      if(!x.legacy)body.labels=labels;
+      await post('/tasks/'+encodeURIComponent(editId),body);
+      x.content=content;x.desc=desc;
+      if(!x.legacy){x.tier=tier;x.labels=labels}
+      working=false;setFormBusy(false);iddlg.close();msg('');
+      api.toast('Saved “'+cleanName+'”.');
+      held=null;draw();api.refresh();
+    }catch(err){
+      working=false;setFormBusy(false);
+      if(x.legacy)$('#idtier').disabled=true;
+      fdmsg('Couldn’t save that idea. '+((err&&err.message)||''),true);
+      flushHeld();
+    }
+    return;
+  }
   working=true;setFormBusy(true);fdmsg('Saving to Todoist…');
   try{
     const sid=await ensureMain();
@@ -293,18 +338,32 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#idmore')){all=!all;draw();return}
   if(ro)return;
   if(e.target.closest('#idnew')){openAdd();return}
+  const ed=e.target.closest('[data-idea-edit]');if(ed){openEdit(ed.dataset.ideaEdit);return}
   const s=e.target.closest('[data-idea-start]');if(s){start(s.dataset.ideaStart);return}
   const x=e.target.closest('[data-idea-x]');if(x){dismiss(x.dataset.ideaX);return}
   if(e.target.closest('[data-idea-plan]')){plan=!plan;drawMerge();return}
   if(e.target.closest('[data-idea-merge]')){merge();return}
+  const idb=e.target.closest('.idb');
+  if(idb&&!e.target.closest('a')){
+    const sel=window.getSelection&&window.getSelection();
+    if(!sel||!String(sel)){
+      const li=idb.closest('.idi');
+      if(li&&li.dataset.idea)openEdit(li.dataset.idea);
+    }
+  }
 });
 document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closest('[data-idea-tier]');if(t&&!ro)setTier(t.dataset.ideaTier,t.value)});
-if(idform)idform.addEventListener('submit',submitAdd);
+if(idform)idform.addEventListener('submit',submitForm);
 if($('#idcancel'))$('#idcancel').addEventListener('click',()=>{if(!working&&iddlg)iddlg.close()});
 if(iddlg){
   iddlg.addEventListener('click',e=>{if(e.target===iddlg&&!working)iddlg.close()});
   iddlg.addEventListener('cancel',e=>{if(working)e.preventDefault()});
-  iddlg.addEventListener('close',()=>{const b=$('#idnew');if(b&&!b.hidden)b.focus()});
+  iddlg.addEventListener('close',()=>{
+    const target=editId&&document.querySelector(`[data-idea-edit="${CSS.escape(editId)}"]`);
+    editId=null;
+    const b=target||$('#idnew');
+    if(b&&!b.hidden)b.focus();
+  });
 }
 
 take(api.last);
