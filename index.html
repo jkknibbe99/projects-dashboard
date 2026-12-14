@@ -126,7 +126,9 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 
 /* Project ideas (logic in ideas.js): one ranked list, dragged into order by the handle */
 #ideas[hidden]{display:none}
-.idq{margin-bottom:14px}.idq[hidden]{display:none}
+.idq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.idq[hidden]{display:none}
+#idq{flex:1 1 160px;width:auto;min-width:0}
+#idsort{width:auto;flex:0 1 auto;max-width:100%}
 .idl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 /* row: [grip + rank] [title, meta, description, tags] [Edit, Start, Dismiss]. The 44px handle and controls are pulled up by
    (44px - one 26px title line)/2 so their centres sit on the title's first line. */
@@ -428,6 +430,12 @@ dialog:focus-visible{outline:none}
     <div class="idq" id="idqw" hidden>
       <label class="vh" for="idq">Search project ideas</label>
       <input id="idq" type="search" placeholder="Search ideas or #tag…" autocomplete="off">
+      <label class="vh" for="idsort">Sort project ideas</label>
+      <select id="idsort">
+        <option value="rank">Rank</option>
+        <option value="tier">$ then 👍</option>
+        <option value="like">👍 then $</option>
+      </select>
     </div>
     <div id="idmig"></div>
     <ol class="idl" id="idlist"></ol>

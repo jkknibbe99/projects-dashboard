@@ -17,6 +17,7 @@
 (()=>{
 const api=window.pdApi; if(!api)return;
 const MAIN='Project ideas', TIERS=['$$$','$$','$'], LIKES=['👍👍👍','👍👍','👍'], PRESETS=[...TIERS,...LIKES], SHOW=8;
+const SORTS=['rank','tier','like'], SORT_KEY='pd-ideas-sort';
 const LIKE_LABEL={'👍👍👍':'Interest: high (3/3)','👍👍':'Interest: medium (2/3)','👍':'Interest: low (1/3)'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,8 +54,20 @@ function parseTags(str){
 }
 
 let raw=null, pid='', ro=true, main=null, legacy=[], ideas=[], subsOf=new Map();
-let all=false, query='', plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0, editId=null;
+let all=false, query='', sortBy='rank', plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0, editId=null;
+try{const s=localStorage.getItem(SORT_KEY);if(SORTS.includes(s))sortBy=s}catch(e){}
+const sortEl=$('#idsort');if(sortEl)sortEl.value=sortBy;
 const isSearching=()=>!!query.trim();
+const isSorted=()=>sortBy!=='rank';
+const ideaTierRank=x=>{const t=allTags(x).find(t=>TIERS.includes(t));return t?tierRank(t):0};
+const ideaLikeRank=x=>{const t=allTags(x).find(t=>LIKES.includes(t));return t?likeRank(t):0};
+function sortedList(list){
+  if(!isSorted())return list;
+  const rankOf=new Map(ideas.map((x,i)=>[x.id,i]));
+  return [...list].sort((a,b)=>(sortBy==='tier'
+    ?ideaTierRank(b)-ideaTierRank(a)||ideaLikeRank(b)-ideaLikeRank(a)
+    :ideaLikeRank(b)-ideaLikeRank(a)||ideaTierRank(b)-ideaTierRank(a))||rankOf.get(a.id)-rankOf.get(b.id));
+}
 const iddlg=$('#iddlg'), idform=$('#idform');
 
 /* raw Todoist sections and tasks (REST v1 or backup sync format) -> ideas */
@@ -99,7 +112,7 @@ function row(x){
   const rk=ideas.indexOf(x)+1;
   const t=title(x.content),subs=(subsOf.get(x.id)||[]).length;
   const meta=[x.legacy&&'in “'+x.legacy.name+'”',subs&&subs+' subtask'+(subs===1?'':'s')].filter(Boolean).map(esc).join(' · ');
-  const canDrag=!ro&&!legacy.length&&!isSearching();
+  const canDrag=!ro&&!legacy.length&&!isSearching()&&!isSorted();
   const tags=allTags(x);
   return `<li class="idi" data-idea="${esc(x.id)}">
     <button type="button" class="idh" data-idea-drag="${esc(x.id)}"${canDrag?'':' disabled'} aria-label="Rank ${rk}: ${esc(plain(x.content))}${canDrag?'. Drag, or press the up and down arrow keys, to move it':''}"><span class="grip" aria-hidden="true"></span><span class="rk">${rk}</span></button>
@@ -142,11 +155,13 @@ function draw(){
   if(!ideas.length&&query){query='';const inp=$('#idq');if(inp)inp.value=''}
   const q=query.trim(),ql=q.toLowerCase(),searching=!!q;
   const qw=$('#idqw');if(qw)qw.hidden=!ideas.length;
+  const sortEl=$('#idsort');if(sortEl)sortEl.value=sortBy;
   const filtered=searching?ideas.filter(x=>matches(x,ql)):ideas;
+  const ordered=sortedList(filtered);
   $('#idn').textContent=ideas.length?(searching?`${filtered.length} of ${ideas.length}`:`${ideas.length}`)+' idea'+(ideas.length===1?'':'s'):'';
   $('#idtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(pid);
   drawMerge();
-  const list=all?filtered:filtered.slice(0,SHOW);
+  const list=all?ordered:ordered.slice(0,SHOW);
   const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist .idh'); // keep keyboard focus on the handle across redraws
   const fe=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist [data-idea-edit]');
   $('#idlist').innerHTML=!ideas.length?`<li class="lde">No ideas yet.${ro?'':' Press Add above.'}</li>`:list.length?list.map(row).join(''):`<li class="lde">No ideas match “${esc(q)}”.</li>`;
@@ -413,7 +428,7 @@ const listEl=()=>$('#idlist');
 const scroller=()=>{const s=listEl().closest('.side');return s&&s.scrollHeight>s.clientHeight&&/auto|scroll/.test(getComputedStyle(s).overflowY)?s:null};
 const rowsNow=()=>[...listEl().querySelectorAll('.idi')];
 document.addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.idh');if(!h||h.disabled||e.button>0||ro||legacy.length||isSearching())return;
+  const h=e.target.closest('.idh');if(!h||h.disabled||e.button>0||ro||legacy.length||isSearching()||isSorted())return;
   e.preventDefault();
   try{h.setPointerCapture(e.pointerId)}catch(err){}
   const li=h.closest('.idi');li.classList.add('drag');
@@ -440,7 +455,7 @@ function drop(){
 }
 document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
 document.addEventListener('keydown',e=>{
-  const h=e.target.closest&&e.target.closest('.idh');if(!h||h.disabled||ro||legacy.length||isSearching()||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  const h=e.target.closest&&e.target.closest('.idh');if(!h||h.disabled||ro||legacy.length||isSearching()||isSorted()||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
   e.preventDefault();
   const id=h.dataset.ideaDrag,i=ideas.findIndex(x=>x.id===id);
   if(!move(id,i+(e.key==='ArrowUp'?-1:1)))return;
@@ -452,6 +467,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- events ---------- */
 $('#idq')?.addEventListener('input',e=>{query=e.target.value;draw()});
+$('#idsort')?.addEventListener('change',e=>{if(!SORTS.includes(e.target.value))return;sortBy=e.target.value;try{localStorage.setItem(SORT_KEY,sortBy)}catch(err){}draw()});
 $('#idtags')?.addEventListener('input',syncPicks);
 document.addEventListener('click',e=>{
   if(e.target.closest('#idmore')){all=!all;draw();return}
