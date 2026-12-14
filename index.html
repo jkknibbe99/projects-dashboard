@@ -114,20 +114,28 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 #ideas h2 small{font-size:18px;font-weight:400;color:var(--mute)}
 #ideas h2 .tdl{font-size:18px;margin-left:auto;padding:13px 0;margin-block:-13px}
 #ideas[hidden]{display:none}
-.idl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.idi{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:12px 16px 12px 10px}
+.idl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+/* row: [grip + rank] [title, meta, description] [tier, Start, Dismiss]. The 44px handle and controls are pulled up by
+   (44px - one 26px title line)/2 so their centres sit on the title's first line. */
+.idi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:16px 16px 16px 8px;transition:border-color .2s,box-shadow .2s}
 .idi.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
-.idh{flex:none;min-width:44px;min-height:44px;padding:2px 6px 0;border-radius:12px;font-size:17px;color:var(--act);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.idh::before{content:'⋮⋮';font-size:14px;letter-spacing:-3px;color:var(--mute);margin-bottom:2px}
-.idh:disabled{cursor:default;opacity:1;color:var(--mute)}.idh:disabled::before{content:none}
-.idi.drag .idh{cursor:grabbing}
-.idb{flex:1;display:grid;gap:4px}
+.idh{display:inline-flex;align-items:center;gap:8px;min-width:44px;min-height:44px;margin:-9px 0;padding:0 8px;border:0;border-radius:12px;font-size:20px;font-weight:700;line-height:1;color:var(--act);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.idh .grip{flex:none;width:10px;height:16px;color:var(--mute);background:radial-gradient(circle,currentColor 1.6px,transparent 2.1px) 0 0/5px 5.33px} /* 2 x 3 dots */
+.idh .rk{min-width:2ch;text-align:left;font-variant-numeric:tabular-nums}
+.idh:disabled{cursor:default;opacity:1;color:var(--mute)}.idh:disabled .grip{display:none}
+.idi.drag .idh{cursor:grabbing;background:rgba(23,150,122,.18)}.idi.drag .idh .grip{color:var(--act)}
+.idb{display:grid;gap:4px;min-width:0}
 .idb b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
 .idb b a{text-decoration:none}
 .idb small{font-size:17px;color:var(--mute)}
-.tier{display:inline-block;font-size:15px;font-weight:700;padding:1px 10px 0;border-radius:999px;border:1px solid var(--amber);color:var(--amber);margin-left:8px;vertical-align:2px}
-.ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none}
+.idb .ldp{line-height:1.4}
+/* money tier: teal like the site's pills, but weighted by value so it never reads as a P1/P2 priority colour */
+.tier{display:inline-block;font-size:15px;font-weight:700;line-height:1;padding:4px 9px 2px;border-radius:999px;border:1px solid var(--ac);color:var(--act);margin-left:2px;vertical-align:3px;white-space:nowrap;letter-spacing:.5px}
+.tier.t3{background:var(--acf);border-color:var(--acf);color:#fff}
+.tier.t1{border-color:var(--line);color:var(--mute)}
+.ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-9px 0}
 .ida button{font-size:17px;min-height:44px}
+.ida .ldx{padding:2px 12px 0}
 .ida select{width:auto;min-height:44px;font-size:17px;padding:4px 10px 2px}
 .idadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .idadd input{flex:1 1 240px;width:auto}.idadd select{width:auto;flex:none}
@@ -223,6 +231,7 @@ dialog:focus-visible{outline:none}
   .hu:hover::after{transform:scaleX(1);transform-origin:left}
   .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
   .nx:hover{background:rgba(23,150,122,.12)}
+  .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
 }
 /* Phones */
 @media(max-width:520px){
@@ -232,7 +241,7 @@ dialog:focus-visible{outline:none}
   #q,#sort{flex:1 1 100%;width:100%}
   #leads h2 .tdl{margin-left:0;flex-basis:100%}
   #ideas h2 .tdl{margin-left:0;flex-basis:100%}
-  .idi{flex-wrap:wrap;padding:12px 12px 12px 6px;gap:8px 10px}.ida{flex-basis:100%;padding-left:6px}
+  .idi{padding:14px 12px 14px 4px;column-gap:6px;row-gap:16px}.idh{gap:6px;padding:0 6px}.ida{grid-column:1/-1;margin:0 0 -4px 8px}
   .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
   .card{padding:18px 16px}
 }
