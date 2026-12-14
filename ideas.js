@@ -13,14 +13,14 @@
    This file loads no data itself. index.html's take() hands it the same raw sections and tasks it uses for the
    projects (live, or from a backup file in Todoist's sync format) through the pd:data event, so the first-load
    preloader needs nothing extra and backup files work read-only.
-   All Todoist text is untrusted: it's escaped with esc(), and only https:// links are made. */
+   All Todoist text is untrusted: it's escaped with esc(), and only http:// and https:// links are made. */
 (()=>{
 const api=window.pdApi; if(!api)return;
 const MAIN='Project ideas', TIERS=['$$$','$$','$'], SHOW=8;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const M=()=>window.pdMd||{html:(s,o)=>esc(s),text:s=>String(s??'')}; // markdown helper from index.html
-const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+const webUrl=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 const post=api.post;
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const tierOfName=n=>{const m=String(n||'').trim().match(/^\$+/);return m?TIERS[3-Math.min(3,m[0].length)]:''};
@@ -77,7 +77,7 @@ document.addEventListener('pd:data',e=>{if(drag||working||saving){held={d:e.deta
 function flushHeld(){if(held&&!drag&&!working&&!saving){const h=held;held=null;take(h.d)}}
 
 /* ---------- render ---------- */
-const title=c=>{const m=c.match(/^\[(.*)\]\((\S+)\)$/s);return m?{text:m[1],url:https(m[2])}:{text:c,url:''}};
+const title=c=>{const m=c.match(/^\[(.*)\]\((\S+)\)$/s);return m?{text:m[1],url:webUrl(m[2])}:{text:c,url:''}};
 const plain=c=>M().text(title(c).text);
 const pill=(t,tip)=>`<span class="tier t${tierRank(t)}"${tip?` title="${tip}"`:''}>${esc(t)}</span>`; // $$$ filled, $$ outlined, $ quiet
 function activeTag(){
@@ -300,8 +300,8 @@ async function submitForm(e){
   let url='';
   if(rawUrl){
     const candidate=/^[a-z][a-z0-9+.-]*:(?:\/\/|(?!\d+(?:[/?#]|$)))/i.test(rawUrl)?rawUrl:'https://'+rawUrl;
-    try{const u=new URL(candidate);if(u.protocol==='https:')url=https(candidate)}catch(err){}
-    if(!url){fdmsg('Link must be an https:// address with no spaces.',true);$('#idurl').focus();return}
+    try{const u=new URL(candidate);if(u.protocol==='https:'||u.protocol==='http:')url=webUrl(candidate)}catch(err){}
+    if(!url){fdmsg('Link must be an http:// or https:// address with no spaces.',true);$('#idurl').focus();return}
   }
   const desc=$('#iddesc').value.replace(/\r/g,'').trim();
   const content=url?`[${cleanName.replace(/\]\(/g,'] (')}](${url})`:cleanName;

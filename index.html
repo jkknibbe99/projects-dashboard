@@ -534,14 +534,14 @@ dialog:focus-visible{outline:none}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Todoist task text is markdown. md() renders a small safe subset inline: **bold**, *italic* / _italic_, `code`, ~~strike~~
-   and [label](https://…) links. The text is escaped first and only those patterns become tags, so no HTML gets through;
-   a link to anything but https:// shows its label as plain text. {links:false} shows every link as its label (for text
+   and [label](http://… or https://…) links. The text is escaped first and only those patterns become tags, so no HTML gets through;
+   a link to anything but http:// or https:// shows its label as plain text. {links:false} shows every link as its label (for text
    that already sits inside a link). mdText() is the same text with the markdown taken out, for attributes and the toast. */
 function md(s,o={}){
   const keep=[],put=x=>'\u0000'+(keep.push(x)-1)+'\u0000';
   let h=esc(String(s??'').replace(/\u0000/g,''));
   h=h.replace(/`([^`\n]+)`/g,(_,c)=>put('<code>'+c+'</code>'));
-  h=h.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,(_,l,u)=>o.links!==false&&/^https:\/\/[^\s]+$/i.test(u)?put('<a href="'+u+'" target="_blank" rel="noopener">')+l+put('</a>'):l);
+  h=h.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,(_,l,u)=>o.links!==false&&/^https?:\/\/[^\s]+$/i.test(u)?put('<a href="'+u+'" target="_blank" rel="noopener">')+l+put('</a>'):l);
   h=h.replace(/\*\*(?=\S)([^*\n]+?)\*\*/g,'<strong>$1</strong>')
      .replace(/~~(?=\S)([^~\n]+?)~~/g,'<del>$1</del>')
      .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]+?)\*(?![*\w])/g,'$1<em>$2</em>')
@@ -772,7 +772,7 @@ function card(p){
     ${gone(p.status)&&!open?'':prog(p)}
     ${nx&&!gone(p.status)?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
-    ${p.links.length?`<div class="links">${p.links.map(l=>/^https:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
+    ${p.links.length?`<div class="links">${p.links.map(l=>/^https?:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
   </article>`;
 }
 function render(){

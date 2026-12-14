@@ -14,5 +14,5 @@
 - **The backup viewer** reads the backup file's sync format (`sections`, `items` with numeric priority and a `due.date`) through the same `take()` used for live data. If you change field handling, keep both working.
 - **Layout:** a compact header, then `.lay` with `main` (search bar with the status chips, project grid, backup panel) and `aside.side` (Up next `#upnext`, `#leads`, `#ideas`). At 1100px and wider, `.side` is a sticky right column that scrolls on its own. Narrower, it sits above the grid. Its panels (`.pp`) collapse from their heading button. Open or closed is saved in localStorage `pd-panels`, kept separately for `wide` (default open) and `narrow` (default closed). The first-load preloader hides `:is(.side,main)`.
 - **Style:** match the owner's KNBTech site: dark `#1a1a1a` → `#0b3b31` gradient, teal accent `#17967a`, Zain font (Audiowide for the logo), translucent panels, teal outlined tag pills.
-- **Untrusted text:** Todoist values are untrusted. Escape them with `esc()` before they go into HTML, and only link `https://` URLs.
+- **Untrusted text:** Todoist values are untrusted. Escape them with `esc()` before they go into HTML, and only link `http://` and `https://` URLs.
 - **To test without a real token,** override `window.fetch` for `api.todoist.com` in a local copy and serve it over http (not `file://`).
