@@ -45,26 +45,43 @@ input[type=checkbox]:disabled{opacity:.35;cursor:default;border-style:dashed}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* ---------- header ---------- */
-.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 18px;padding:12px 0 4px}
 .logo{font:400 30px/1 "Audiowide",sans-serif;letter-spacing:-2px;display:flex;align-items:baseline;gap:8px}
 .logo span:first-child{color:var(--ac)}.logo span:nth-child(2){color:var(--acm);margin-left:-8px}
 .logo small{font:inherit;font-size:13px;letter-spacing:0;color:#fff}
-header{padding:28px 0 8px}
+/* title and summary sit beside the logo; the status filters are in the search bar */
+.tt{flex:1 1 0;min-width:min(100%,280px);display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 16px}
 .hu{position:relative;display:inline-block}
 .hu::after{content:'';position:absolute;left:0;bottom:-4px;width:100%;height:2px;background:var(--ac);transform:scaleX(0);transform-origin:right;transition:transform .4s ease-out}
 .hu[aria-pressed=true]::after{transform:scaleX(1);transform-origin:left}
-h1{font-size:clamp(44px,9vw,80px);line-height:1;font-weight:700;margin:0;padding-bottom:8px;border-bottom:2px solid var(--ac)}
-.sub{margin:12px 0 0;font-size:clamp(20px,3vw,26px);color:var(--mute)}
-.chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:18px}
-.chip{padding:2px 6px 0;font-weight:400;color:var(--mute);border:0;border-radius:0}
+h1{font-size:30px;line-height:1.1;font-weight:700;margin:0}
+.sub{margin:0;font-size:17px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:0 4px}
+.chip{flex:none;padding:2px 10px 0;font-weight:400;color:var(--mute);border:0;border-radius:0;white-space:nowrap}
 .chip b{color:var(--act);margin-left:6px}
 .chip[aria-pressed=true]{color:#fff;font-weight:700}
 
-/* ---------- panels and sections ---------- */
-.nb,#leads,#ideas{padding:calc(var(--gap)/2) 0}
-.nb{padding-top:var(--gap)}
+/* ---------- layout ----------
+   .lay holds main (search bar, project grid, backup panel) and .side (Up next, Leads, Ideas).
+   Narrow screens: .side comes first as a stack of collapsed one-line panels, then the projects.
+   Wide screens (1100px+): projects on the left, .side as a sticky right column that scrolls on its own. */
+.lay{display:flex;flex-direction:column}
+.side{order:-1;display:grid;gap:8px;padding-top:12px}
 .panel{background:var(--panel);border:1px solid var(--edge);border-radius:20px;padding:24px 26px}
 h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;padding-bottom:6px;border-bottom:2px solid var(--ac)}
+
+/* Collapsible panels (.pp): the heading is a button showing a count; open or closed is kept per device (panels() in the script) */
+.panel.pp{padding:0 20px}
+.pp h2{font-size:26px;margin:0;padding:0;border:0}
+.pt{display:flex;align-items:center;gap:6px 12px;width:100%;min-height:60px;padding:4px 0 0;border:0;border-radius:0;font-size:inherit;text-align:left}
+.pt small{font-size:17px;font-weight:400;color:var(--mute)}
+.pt::after{content:'';flex:none;margin-left:auto;width:12px;height:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2322b393' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat;transition:transform .2s}
+.pt[aria-expanded=true]::after{transform:rotate(180deg)}
+.pp:not(.shut){padding-bottom:20px}
+.pp:not(.shut) h2{border-bottom:2px solid var(--ac);margin-bottom:16px}
+.pp.shut .pb{display:none}
+.pfoot{margin:14px 0 0;font-size:17px}
+.pfoot .tdl{display:inline-block;padding:10px 0;margin:-10px 0}
 .more{margin-top:14px}
 .stat{font-size:17px;color:var(--mute);flex-basis:100%}
 .stat.err{color:var(--warn);font-weight:700}
@@ -80,9 +97,6 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .upe{margin:0;color:var(--mute)}
 
 /* Leads (logic in leads.js) */
-#leads h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
-#leads h2 small{font-size:18px;font-weight:400;color:var(--mute)}
-#leads h2 .tdl{font-size:18px;margin-left:auto;padding:13px 0;margin-block:-13px}
 #leads[hidden]{display:none}
 .ldl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
 .ld{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
@@ -111,9 +125,6 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 #ldmaybe .ldl{margin-top:8px}
 
 /* Project ideas (logic in ideas.js): one ranked list, dragged into order by the handle */
-#ideas h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
-#ideas h2 small{font-size:18px;font-weight:400;color:var(--mute)}
-#ideas h2 .tdl{font-size:18px;margin-left:auto;padding:13px 0;margin-block:-13px}
 #ideas[hidden]{display:none}
 .idl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 /* row: [grip + rank] [title, meta, description] [tier, Start, Dismiss]. The 44px handle and controls are pulled up by
@@ -153,9 +164,10 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 
 /* Search / sort bar */
 .off #chips,.off .bar,.off .nb{display:none}
+.bar #chips{order:3;flex:none}#q{order:1}#sort{order:2}.bar .stat,.bar .tdmsg{order:5}
 .failed #chips,.failed .nb,.failed #q,.failed #sort{display:none}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:var(--gap) 0 16px}
-#q{flex:1 1 240px;width:auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:16px 0}
+#q{flex:1 1 280px;width:auto;min-width:260px}
 #sort{width:auto;flex:0 1 auto}
 .tdmsg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px;color:var(--warn);font-weight:700;flex-basis:100%}
 .tdmsg[hidden]{display:none}
@@ -244,14 +256,29 @@ dialog:focus-visible{outline:none}
   .nx:hover{background:rgba(23,150,122,.12)}
   .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
 }
+/* Laptops: two columns, the side panels in a sticky column that scrolls on its own */
+@media(min-width:1100px){
+  .w{max-width:1600px}
+  .lay{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,30vw,460px);gap:24px;align-items:start}
+  .off .lay,.failed .lay{display:block} /* setup and first-load errors: nothing for the side column to show */
+  .side{order:0;position:sticky;top:0;max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:12px 6px 24px 4px;margin:0 -6px 0 -4px;gap:12px;scrollbar-width:thin;scrollbar-color:var(--acm) transparent}
+  .panel.pp{padding:0 18px}.pp:not(.shut){padding-bottom:18px}
+  .side :is(.up,.ldl){grid-template-columns:minmax(0,1fr);gap:8px}
+  .side :is(.up li,.ld){padding:12px 14px}
+  .side :is(.up b,.ldt b,.idb b){font-size:19px}
+  .side .idi{padding:12px 12px 12px 4px;column-gap:6px;row-gap:12px}.side .idh{gap:6px;padding:0 6px}.side .ida{grid-column:1/-1;margin:0 0 -4px 8px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+}
 /* Phones */
 @media(max-width:520px){
   :root{--gap:18px}
-  .panel{padding:18px 16px}
+  .panel{padding:18px 16px}.panel.pp{padding:0 16px}.pp:not(.shut){padding-bottom:16px}
+  .tt{order:3;flex-basis:100%;display:block}
+  h1{font-size:26px}.sub{font-size:16px}
   .row2{grid-template-columns:minmax(0,1fr)}
-  #q,#sort{flex:1 1 100%;width:100%}
-  #leads h2 .tdl{margin-left:0;flex-basis:100%}
-  #ideas h2 .tdl{margin-left:0;flex-basis:100%}
+  #q{flex:1 1 0;min-width:0}#sort{flex:0 1 auto;max-width:46%;font-size:16px}
+  .bar #chips{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 14px}
+  .bar #chips::-webkit-scrollbar{display:none}
   .idi{padding:14px 12px 14px 4px;column-gap:6px;row-gap:16px}.idh{gap:6px;padding:0 6px}.ida{grid-column:1/-1;margin:0 0 -4px 8px}
   .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
   .dw{display:none}#dlg .ft button{padding-left:14px;padding-right:14px}
@@ -267,7 +294,7 @@ dialog:focus-visible{outline:none}
 .pre span{width:44px;height:44px;border-radius:50%;border:3px solid rgba(23,150,122,.2);border-top-color:var(--ac);animation:pdspin .9s linear infinite}
 @keyframes pdspin{to{transform:rotate(360deg)}}
 .pd-loading .pre{display:flex}
-.pd-loading :is(#chips,.nb,#leads,#ideas,main){display:none!important}
+.pd-loading :is(.side,main){display:none!important}
 @media(prefers-reduced-motion:reduce){.pre span{animation:none;border-color:var(--ac);opacity:.6}}
 </style>
 <script>try{if(localStorage.getItem('pd-todoist-token'))document.documentElement.classList.add('pd-loading')}catch(e){}</script>
@@ -275,42 +302,13 @@ dialog:focus-visible{outline:none}
 <header><div class="w">
   <div class="nav">
     <div class="logo" aria-label="KNBTech"><span>KN</span><span>B</span><small>TECH</small></div>
+    <div class="tt"><h1>Projects Dashboard</h1><p class="sub" id="sub">Loading your projects…</p></div>
     <button class="btn" id="new" disabled>New project</button>
   </div>
-  <h1>Projects Dashboard</h1>
-  <p class="sub" id="sub">Loading your projects…</p>
-  <div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
 </div></header>
 <div class="pre" aria-hidden="true"><span></span></div>
-<section class="nb"><div class="w"><div class="panel">
-  <h2>Up next</h2>
-  <ul class="up" id="up"></ul>
-  <button type="button" class="ghost more" id="upmore" hidden></button>
-</div></div></section>
-<!-- Leads panel: CAD / 3D print / CNC job leads from Lead Finder, via the "Leads" section of the dashboard project. Logic in leads.js. -->
-<section id="leads" hidden><div class="w"><div class="panel">
-  <h2>Leads <small id="ldn"></small><a class="tdl" id="ldtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
-  <ul class="ldl" id="ldlist"></ul>
-  <button type="button" class="ghost" id="ldmore" hidden></button>
-  <details id="ldmaybe" hidden><summary>Maybe <small id="ldmn"></small></summary><ul class="ldl" id="ldmlist"></ul></details>
-  <div class="stat" id="ldmsg" role="status"></div>
-</div></div></section>
-<script src="leads.js" defer></script>
-<!-- Project ideas panel: open tasks of the "Project ideas" section of the dashboard project, in your own drag order. Logic in ideas.js. -->
-<section id="ideas" hidden><div class="w"><div class="panel">
-  <h2>Project ideas <small id="idn"></small><a class="tdl" id="idtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
-  <div id="idmig"></div>
-  <ol class="idl" id="idlist"></ol>
-  <button type="button" class="ghost" id="idmore" hidden></button>
-  <form class="idadd" id="idadd">
-    <label class="vh" for="idtext">New idea</label><input id="idtext" placeholder="Add an idea" autocomplete="off">
-    <label class="vh" for="idtier">Money tier</label><select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
-    <button type="submit" class="ghost">Add</button>
-  </form>
-  <div class="stat" id="idmsg" role="status"></div>
-</div></div></section>
-<script src="ideas.js" defer></script>
-<main class="w">
+<div class="w lay">
+<main>
   <section class="panel setup" id="setup" hidden>
     <h2>Connect Todoist</h2>
     <p>Paste your Todoist API token. You’ll find it in Todoist under Settings → Integrations → Developer. It’s saved only in this browser on this device, and is sent only to Todoist.</p>
@@ -328,6 +326,7 @@ dialog:focus-visible{outline:none}
   <div class="bar">
     <label class="vh" for="q">Search projects</label>
     <input id="q" type="search" placeholder="Search projects, tasks, tags">
+    <div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
     <label class="vh" for="sort">Sort</label>
     <select id="sort">
       <option value="order">Todoist order</option>
@@ -352,6 +351,45 @@ dialog:focus-visible{outline:none}
     <p id="bkinfo"></p>
   </section>
 </main>
+<aside class="side" aria-label="Up next, leads and ideas">
+<section class="panel pp nb" id="upnext">
+  <h2><button type="button" class="pt" aria-expanded="false" aria-controls="upb">Up next <small id="upn"></small></button></h2>
+  <div class="pb" id="upb">
+    <ul class="up" id="up"></ul>
+    <button type="button" class="ghost more" id="upmore" hidden></button>
+  </div>
+</section>
+<!-- Leads panel: CAD / 3D print / CNC job leads from Lead Finder, via the "Leads" section of the dashboard project. Logic in leads.js. -->
+<section class="panel pp" id="leads" hidden>
+  <h2><button type="button" class="pt" aria-expanded="false" aria-controls="ldb">Leads <small id="ldn"></small></button></h2>
+  <div class="pb" id="ldb">
+    <ul class="ldl" id="ldlist"></ul>
+    <button type="button" class="ghost" id="ldmore" hidden></button>
+    <details id="ldmaybe" hidden><summary>Maybe <small id="ldmn"></small></summary><ul class="ldl" id="ldmlist"></ul></details>
+    <div class="stat" id="ldmsg" role="status"></div>
+    <p class="pfoot"><a class="tdl" id="ldtd" target="_blank" rel="noopener">Open in Todoist ↗</a></p>
+  </div>
+</section>
+<script src="leads.js" defer></script>
+<!-- Project ideas panel: open tasks of the "Project ideas" section of the dashboard project, in your own drag order. Logic in ideas.js. -->
+<section class="panel pp" id="ideas" hidden>
+  <h2><button type="button" class="pt" aria-expanded="false" aria-controls="idb">Project ideas <small id="idn"></small></button></h2>
+  <div class="pb" id="idb">
+    <div id="idmig"></div>
+    <ol class="idl" id="idlist"></ol>
+    <button type="button" class="ghost" id="idmore" hidden></button>
+    <form class="idadd" id="idadd">
+      <label class="vh" for="idtext">New idea</label><input id="idtext" placeholder="Add an idea" autocomplete="off">
+      <label class="vh" for="idtier">Money tier</label><select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
+      <button type="submit" class="ghost">Add</button>
+    </form>
+    <div class="stat" id="idmsg" role="status"></div>
+    <p class="pfoot"><a class="tdl" id="idtd" target="_blank" rel="noopener">Open in Todoist ↗</a></p>
+  </div>
+</section>
+<script src="ideas.js" defer></script>
+</aside>
+</div>
 
 <dialog id="dlg" aria-label="Project" tabindex="-1" autofocus>
   <form id="form" method="dialog">
@@ -673,6 +711,8 @@ function render(){
 
   const rank=p=>{const s=nextStep(p);return s?(+(s.pri||'p4')[1])*1e5+(s.due?Math.max(-9e4,Math.min(9e4,-days(dueDate(s.due).getTime()))):9e4):9e5};
   const act=all.filter(p=>p.status==='active').sort((x,y)=>rank(x)-rank(y)||x.order-y.order);
+  const late=act.filter(p=>{const s=nextStep(p);return s&&s.due&&days(dueDate(s.due).getTime())>0}).length;
+  $('#upn').textContent=loaded?(act.length?act.length+' active':'')+(late?' · '+late+' overdue':''):'';
   const more=$('#upmore');more.hidden=!loaded||act.length<=UPN;more.textContent=upAll?'Show fewer':`Show all ${act.length}`;
   $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?(upAll?act:act.slice(0,UPN)).map(p=>{
     const nx=nextStep(p),st=isStale(p);
@@ -852,6 +892,23 @@ function toast(msg,undo){
 }
 window.pdToast=toast; // leads.js uses it for Undo
 $('#tundo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
+
+/* ---------- collapsible side panels (Up next, Leads, Project ideas) ----------
+   Open or closed is kept per device (localStorage), separately for the wide two-column layout, where they start
+   open, and the narrow one, where they start closed so the projects are near the top. */
+const WIDE=matchMedia('(min-width:1100px)'), PK='pd-panels';
+let pst={};try{pst=JSON.parse(store.get(PK)||'{}')||{}}catch(e){pst={}}
+const mode=()=>WIDE.matches?'wide':'narrow';
+function setPanel(el,open){el.classList.toggle('shut',!open);el.querySelector('.pt').setAttribute('aria-expanded',open)}
+function panels(){const s=pst[mode()]||{};for(const el of document.querySelectorAll('.pp'))setPanel(el,typeof s[el.id]==='boolean'?s[el.id]:mode()==='wide')}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.pt');if(!b)return;
+  const el=b.closest('.pp'),open=b.getAttribute('aria-expanded')!=='true';
+  setPanel(el,open);(pst[mode()]=pst[mode()]||{})[el.id]=open;store.set(PK,JSON.stringify(pst));
+  document.dispatchEvent(new CustomEvent('pd:panel',{detail:{id:el.id,open}})); // leads.js re-measures its summaries
+});
+WIDE.addEventListener?WIDE.addEventListener('change',panels):WIDE.addListener(panels);
+panels();
 
 /* ---------- page events ---------- */
 document.addEventListener('click',e=>{
