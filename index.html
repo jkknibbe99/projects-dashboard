@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Projects Dashboard</title>
 <meta name="description" content="Personal projects dashboard built on Todoist: each section of a Todoist project is a project, with status, summary, tags, links, notes and its open tasks.">
 <link rel="icon" href="icons/favicon.ico" sizes="32x32"><link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -8,25 +8,39 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Zain:wght@300;400;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#1a1a1a;--ink:#fff;--mute:#a9bdb7;--line:rgba(23,150,122,.28);--panel:rgba(31,50,46,.5);--card:rgba(26,26,26,.6);--inp:rgba(10,20,17,.7);--ac:#17967a;--acd:#0b3b31;--acm:#0d4b3e;--warn:#ff8a7a}
+:root{color-scheme:dark;--bg:#1a1a1a;--ink:#fff;--mute:#a9bdb7;--line:rgba(23,150,122,.28);--edge:rgba(23,150,122,.2);--panel:rgba(31,50,46,.5);--card:rgba(26,26,26,.6);--glass:rgba(20,33,30,.9);--inp:rgba(10,20,17,.7);--ac:#17967a;--acd:#0b3b31;--acm:#0d4b3e;--warn:#ff8a7a;--amber:#f0b54a;--gap:24px;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
-body{margin:0;min-height:100vh;color:var(--ink);font:300 19px/1.45 "Zain",system-ui,sans-serif;overflow-x:clip;background:linear-gradient(.3turn,var(--bg),var(--bg),var(--acd)) fixed}
-.w{max-width:1240px;margin:0 auto;padding:0 20px}
+/* The gradient sits on a fixed layer: background-attachment:fixed is ignored on iOS Safari */
+body{margin:0;min-height:100vh;color:var(--ink);font:300 19px/1.45 "Zain",system-ui,sans-serif;overflow-x:clip;background:transparent}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(.3turn,var(--bg),var(--bg),var(--acd))}
+.w{max-width:1240px;margin:0 auto;padding:0 max(20px,var(--sr)) 0 max(20px,var(--sl))}
 a{color:var(--ac);text-underline-offset:4px}
-a:hover{color:#fff}
 b,strong{font-weight:700}
-button{font:inherit;font-size:20px;font-weight:700;cursor:pointer;min-height:44px;border-radius:15px;padding:2px 18px 0;border:0;background:transparent;color:inherit}
-button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+
+/* ---------- buttons: .btn (primary), .ghost (secondary), .quiet (text) ---------- */
+button{font:inherit;font-size:20px;font-weight:700;cursor:pointer;min-height:44px;border-radius:15px;padding:2px 18px 0;border:1px solid transparent;background:transparent;color:inherit;transition:filter .2s,background-color .2s,color .2s,border-color .2s}
+button:disabled{opacity:.5;cursor:default}
+.btn{background:var(--ac);color:#fff}
+.ghost{border-color:var(--ac);color:var(--ac)}
+label.ghost{display:inline-flex;align-items:center;cursor:pointer;padding:2px 18px 0;border-radius:15px;min-height:44px;font-size:20px;font-weight:700;transition:background-color .2s,color .2s}
+.quiet,.ldx{color:var(--mute);font-weight:400}
+
+/* ---------- forms ---------- */
 input,select,textarea{font:inherit;font-size:18px;font-weight:400;color:var(--ink);background:var(--inp);border:1px solid var(--line);border-radius:12px;padding:8px 14px 6px;min-height:44px;width:100%}
 input::placeholder,textarea::placeholder{color:#7d918b}
 input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none}
 select option{background:var(--bg)}
 textarea{resize:vertical}
 input[type=checkbox]{width:24px;height:24px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--ac);cursor:pointer}
-.btn{background:var(--ac);color:#fff;transition:filter .2s}
-.btn:hover{filter:brightness(80%)}
+.f{display:grid;gap:6px;font-weight:700;font-size:19px}
+.f small{font-weight:300;font-size:16px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- header ---------- */
 .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
 .logo{font:400 30px/1 "Audiowide",sans-serif;letter-spacing:-2px;display:flex;align-items:baseline;gap:8px}
 .logo span:first-child{color:var(--ac)}.logo span:nth-child(2){color:var(--acm);margin-left:-8px}
@@ -34,90 +48,143 @@ input[type=checkbox]{width:24px;height:24px;min-height:0;padding:0;margin:0;flex
 header{padding:28px 0 8px}
 .hu{position:relative;display:inline-block}
 .hu::after{content:'';position:absolute;left:0;bottom:-4px;width:100%;height:2px;background:var(--ac);transform:scaleX(0);transform-origin:right;transition:transform .4s ease-out}
-.hu:hover::after,.hu[aria-pressed=true]::after{transform:scaleX(1);transform-origin:left}
+.hu[aria-pressed=true]::after{transform:scaleX(1);transform-origin:left}
 h1{font-size:clamp(44px,9vw,80px);line-height:1;font-weight:700;margin:0;padding-bottom:8px;border-bottom:2px solid var(--ac)}
 .sub{margin:12px 0 0;font-size:clamp(20px,3vw,26px);color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:18px}
-.chip{padding:2px 6px 0;font-weight:400;color:var(--mute)}
+.chip{padding:2px 6px 0;font-weight:400;color:var(--mute);border:0;border-radius:0}
 .chip b{color:var(--ac);margin-left:6px}
 .chip[aria-pressed=true]{color:#fff;font-weight:700}
-.nb{padding:18px 0 6px}
-.panel{background:var(--panel);border-radius:20px;padding:24px 26px}
+
+/* ---------- panels and sections ---------- */
+.nb,#leads{padding:calc(var(--gap)/2) 0}
+.nb{padding-top:var(--gap)}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:20px;padding:24px 26px}
 h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;padding-bottom:6px;border-bottom:2px solid var(--ac)}
+.more{margin-top:14px}
+.stat{font-size:17px;color:var(--mute);flex-basis:100%}
+.stat.err{color:var(--warn);font-weight:700}
+
+/* Up next */
 .up{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
-.up li{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:15px;padding:14px 16px}
+.up li{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
 .up label{padding:10px;margin:-10px}
 .up b{display:block;font-size:21px;line-height:1.25}
 .up small{font-size:17px;color:var(--mute)}
-.up .pn{background:none;padding:0;min-height:0;font-size:inherit;font-weight:400;color:var(--ac);text-decoration:underline;text-underline-offset:4px;border-radius:0}
-.up .pn:hover{color:#fff}
+.up .pn{background:none;padding:0;border:0;min-height:0;font-size:inherit;font-weight:400;color:var(--ac);text-decoration:underline;text-underline-offset:4px;border-radius:0}
 .q{font-style:normal;font-weight:700;color:var(--warn)}
 .upe{margin:0;color:var(--mute)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:24px 0 16px}
+
+/* Leads (logic in leads.js) */
+#leads h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+#leads h2 small{font-size:18px;font-weight:400;color:var(--mute)}
+#leads h2 .tdl{font-size:18px;margin-left:auto}
+#leads[hidden]{display:none}
+.ldl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+.ld{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
+.ldt{display:flex;gap:12px;align-items:flex-start}
+.ldt b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
+.ldt a{text-decoration:none}
+.lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--ac);color:#fff}
+.ld small{font-size:17px;color:var(--mute)}
+.ld .tags span{font-size:15px}
+.ldp{margin:0;font-size:17px;color:var(--mute);overflow-wrap:anywhere}
+.lda{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.lda button{font-size:17px;min-height:40px}
+.lde{color:var(--mute)}
+#ldmore{margin-top:14px}
+
+/* Setup */
+.setup{margin:var(--gap) 0 0}
+.setup form{display:grid;gap:14px;max-width:640px}
+.setup p{margin:0 0 14px;font-size:20px;color:var(--mute);max-width:70ch}
+
+/* Search / sort bar */
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:var(--gap) 0 16px}
 #q{flex:1 1 240px;width:auto}
 #sort{width:auto;flex:0 1 auto}
-.stat{font-size:17px;color:var(--mute);flex-basis:100%}
-.stat.err{color:var(--warn);font-weight:700}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;padding-bottom:64px}
-.card{background:var(--card);border-radius:15px;padding:20px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:transform .2s,box-shadow .2s}
-.card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3)}
-.card.done{opacity:.7}
+.tdmsg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px;color:var(--warn);font-weight:700;flex-basis:100%}
+.tdmsg[hidden]{display:none}
+.tdmsg button{font-size:17px;min-height:40px}
+
+/* ---------- project cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;padding-bottom:var(--gap)}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:20px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+.card.done{background:rgba(26,26,26,.3);border-style:dashed}
+.card.done h3,.card.done .blurb{color:var(--mute)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--mute)}
 .when.stale{color:var(--warn);font-weight:700}
 .pill{font-size:16px;font-weight:700;padding:2px 12px 0;border-radius:999px;border:1px solid transparent}
-.pill.active{background:var(--ac);color:#fff}.pill.paused{background:var(--acm);color:#cfe7e0}.pill.idea{border-color:var(--ac);color:var(--ac);font-weight:400}.pill.done{background:#3a3a3a;color:#ddd}
+.pill.active{background:var(--ac);color:#fff}.pill.paused{background:var(--acm);color:#cfe7e0}.pill.idea{border-color:var(--ac);color:var(--ac);font-weight:400}
+.pill.done{border-color:#555;color:#bbb}.pill.done::before{content:'✓ '}
 h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;overflow-wrap:anywhere}
 .blurb{margin:0;color:var(--mute);font-size:20px}
-.prog{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--mute)}
-.track{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}.track i{display:block;height:100%;background:var(--ac)}
+.prog{display:grid;gap:6px;font-size:17px;color:var(--mute)}
+.prog b{font-weight:700;color:#fff}
+.track{display:flex;gap:2px;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%}
+.track .p1{background:var(--warn)}.track .p2{background:var(--amber)}.track .p3{background:var(--ac)}.track .p4{background:#4d6b63}
 .nx{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:20px;padding:10px;margin:-6px -10px;border-radius:10px;cursor:pointer}
-.nx:hover{background:rgba(23,150,122,.12)}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{font-size:16px;font-weight:400;border:1px solid var(--ac);color:var(--ac);padding:1px 12px 0;border-radius:999px}
 .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:19px;overflow-wrap:anywhere}
 .links a{text-decoration:none;font-weight:700}
-.empty{background:var(--panel);border-radius:20px;padding:48px 20px;text-align:center;color:var(--mute);grid-column:1/-1;font-size:21px}
+.empty{background:var(--panel);border:1px solid var(--edge);border-radius:20px;padding:48px 20px;text-align:center;color:var(--mute);grid-column:1/-1;font-size:21px}
 .empty b{display:block;font-size:34px;color:#fff;margin-bottom:6px}
-.empty button{margin-top:16px;background:var(--ac);color:#fff}
-dialog{width:min(680px,calc(100% - 20px));max-height:calc(100% - 20px);border:0;border-radius:20px;padding:0;background:#1f2a27;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
-dialog::backdrop{background:rgba(0,0,0,.65)}
-.dh{padding:22px 24px 6px}
-#fname{font-size:clamp(30px,5vw,40px);font-weight:700;background:transparent;border:0;border-bottom:2px solid var(--ac);border-radius:0;padding:4px 0 2px;color:#fff}
-.db{padding:16px 24px 20px;display:grid;gap:16px}
-.f{display:grid;gap:6px;font-weight:700;font-size:19px}
-.f small{font-weight:300;font-size:16px;color:var(--mute)}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
-@media(max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}}
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.steps li{display:flex;gap:6px;align-items:center}
-.steps li label{padding:10px;margin:-4px}
-.steps li.done input[type=text]{text-decoration:line-through;color:var(--mute)}
-.sm{min-width:44px;padding:0;font-weight:400;color:var(--mute);border:1px solid var(--line)}
-.sm:hover:not(:disabled){color:#fff;border-color:var(--ac)}
-.ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px;border-top:1px solid var(--line);position:sticky;bottom:0;background:#1f2a27}
-.ft .sp{flex:1}
-.del{color:var(--warn)}
-#fcancel{color:var(--mute)}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ac);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
-#toast[hidden]{display:none}
-#toast button{min-height:40px;background:rgba(0,0,0,.25)}
-.pr{display:inline-block;font-size:13px;font-weight:700;padding:1px 7px 0;border-radius:6px;margin-right:8px;vertical-align:2px;color:#fff}
-.pr.p1{background:#d1453b}.pr.p2{background:#eb8909}.pr.p3{background:#246fe0}
+.empty button{margin-top:16px}
+
+/* Priority flags and due dates: outlined like the tag pills */
+.pr{display:inline-block;font-size:13px;font-weight:700;padding:1px 7px 0;border-radius:999px;margin-right:8px;vertical-align:2px;border:1px solid}
+.pr.p1{color:var(--warn)}.pr.p2{color:var(--amber)}.pr.p3{color:var(--ac)}
 .due{font-size:16px;color:var(--mute);white-space:nowrap}.due.late{color:var(--warn);font-weight:700}
 .tdl{font-weight:700;text-decoration:none}
-.addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
-.steps li.ro{padding:6px 0;gap:10px;font-size:19px}
-.tdmsg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px;color:var(--warn);font-weight:700;flex-basis:100%}
-.tdmsg[hidden]{display:none}
-.tdmsg button{font-size:17px;min-height:40px;border:1px solid var(--ac);color:var(--ac)}
+
+/* Backup panel */
 .bk{margin-bottom:64px}
 .bk p{margin:0 0 16px;font-size:20px;color:var(--mute);max-width:70ch}
 .bkb{display:flex;flex-wrap:wrap;gap:10px}
-.ghost{border:1px solid var(--ac);color:var(--ac)}
-.ghost:hover{color:#fff}
-.save{background:var(--ac);color:#fff}
-#itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
+
+/* ---------- dialog ---------- */
+dialog{width:min(680px,calc(100% - 20px));max-height:calc(100% - 20px);border:1px solid var(--line);border-radius:20px;padding:0;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{padding:22px 24px 6px}
 .dh h2{margin:0}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#fname{font-size:clamp(30px,5vw,40px);font-weight:700;background:transparent;border:0;border-bottom:2px solid var(--ac);border-radius:0;padding:4px 0 2px;color:#fff}
+.db{padding:16px 24px 20px;display:grid;gap:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps li{display:flex;gap:6px;align-items:center}
+.steps li label{padding:10px;margin:-4px}
+.steps li.ro{padding:6px 0;gap:10px;font-size:19px}
+.addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
+.ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px calc(14px + var(--sb));border-top:1px solid var(--line);position:sticky;bottom:0;background:rgba(20,33,30,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.ft .sp{flex:1}
+#itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--ac);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
+#toast[hidden]{display:none}
+#toast button{min-height:40px;background:rgba(0,0,0,.25)}
+
+/* Hover effects only where there's a real pointer, so they don't stick after a tap */
+@media(hover:hover){
+  a:hover,.up .pn:hover{color:#fff}
+  .btn:hover{filter:brightness(85%)}
+  .ghost:hover{background:rgba(23,150,122,.15);color:#fff}
+  .quiet:hover,.ldx:hover{color:#fff}
+  .hu:hover::after{transform:scaleX(1);transform-origin:left}
+  .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
+  .nx:hover{background:rgba(23,150,122,.12)}
+}
+/* Phones */
+@media(max-width:520px){
+  :root{--gap:18px}
+  .panel{padding:18px 16px}
+  .row2{grid-template-columns:minmax(0,1fr)}
+  #q,#sort{flex:1 1 100%;width:100%}
+  #leads h2 .tdl{margin-left:0;flex-basis:100%}
+  .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
+  .card{padding:18px 16px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.card:hover{transform:none}}
 </style></head><body>
 <header><div class="w">
@@ -132,29 +199,9 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 <section class="nb"><div class="w"><div class="panel">
   <h2>Up next</h2>
   <ul class="up" id="up"></ul>
+  <button type="button" class="ghost more" id="upmore" hidden></button>
 </div></div></section>
-<!-- Leads panel: CAD / 3D print / CNC job leads from Lead Finder, via the Todoist project "Leads". Logic in leads.js. -->
-<style>
-#leads{padding:18px 0 6px}
-#leads h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
-#leads h2 small{font-size:18px;font-weight:400;color:var(--mute)}
-#leads h2 .tdl{font-size:18px;margin-left:auto}
-.ldl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
-.ld{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:15px;padding:14px 16px}
-.ldt{display:flex;gap:12px;align-items:flex-start}
-.ldt b{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
-.ldt a{text-decoration:none}
-.lds{flex:none;min-width:34px;text-align:center;font-size:16px;font-weight:700;padding:2px 8px 0;border-radius:999px;background:var(--ac);color:#fff}
-.ld small{font-size:17px;color:var(--mute)}
-.ld .tags span{font-size:15px}
-.ldp{margin:0;font-size:17px;color:var(--mute);overflow-wrap:anywhere}
-.lda{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
-.lda button{font-size:17px;min-height:40px}
-.ldx{color:var(--mute)}.ldx:hover{color:#fff}
-.lde{color:var(--mute)}
-#ldmore{margin-top:12px}
-#leads[hidden]{display:none}
-</style>
+<!-- Leads panel: CAD / 3D print / CNC job leads from Lead Finder, via the "Leads" section of the dashboard project. Logic in leads.js. -->
 <section id="leads" hidden><div class="w"><div class="panel">
   <h2>Leads <small id="ldn"></small><a class="tdl" id="ldtd" target="_blank" rel="noopener">Open in Todoist ↗</a></h2>
   <ul class="ldl" id="ldlist"></ul>
@@ -162,14 +209,6 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   <div class="stat" id="ldmsg" role="status"></div>
 </div></div></section>
 <script src="leads.js" defer></script>
-<style>
-.setup{margin:24px 0}
-.setup form{display:grid;gap:14px;max-width:640px}
-.setup p{margin:0 0 14px;font-size:20px;color:var(--mute);max-width:70ch}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.linkbtn{background:none;border:0;padding:0;min-height:44px;color:var(--ac);text-decoration:underline;text-underline-offset:4px;font-weight:400;font-size:inherit}
-.linkbtn:hover{color:#fff}
-</style>
 <main class="w">
   <section class="panel setup" id="setup" hidden>
     <h2>Connect Todoist</h2>
@@ -181,7 +220,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       <label class="f">Todoist project <small>The project whose sections are your dashboard projects. Paste its link or ID.</small>
         <input id="sproject" autocomplete="off" spellcheck="false">
       </label>
-      <div class="row"><button type="submit" class="btn">Connect</button><button type="button" id="scancel">Cancel</button></div>
+      <div class="row"><button type="submit" class="btn">Connect</button><button type="button" class="quiet" id="scancel">Cancel</button></div>
       <div class="stat" id="smsg" role="status"></div>
     </form>
   </section>
@@ -197,14 +236,14 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       <option value="tasks">Most open tasks</option>
     </select>
     <div class="stat" id="stat" role="status"></div>
-    <div class="tdmsg" id="tdmsg" hidden role="status"><span id="tdtext"></span><button type="button" id="tdbtn" hidden>Try again</button></div>
+    <div class="tdmsg" id="tdmsg" hidden role="status"><span id="tdtext"></span><button type="button" class="ghost" id="tdbtn" hidden>Try again</button></div>
   </div>
   <div class="grid" id="grid"></div>
   <section class="panel bk">
     <h2>Todoist &amp; backup</h2>
     <p>Each project here is a section of your Todoist project, and its details are kept in that section’s description. A GitHub Action saves a copy of your Todoist every hour to your private backup repository. If Todoist is ever down, open the newest backup file to see your projects read-only.</p>
     <div class="bkb">
-      <label class="ghost" for="bfile" style="display:inline-flex;align-items:center;cursor:pointer;padding:2px 18px 0;border-radius:15px;min-height:44px;font-weight:700">Open a backup file</label>
+      <label class="ghost" for="bfile">Open a backup file</label>
       <input type="file" id="bfile" accept=".json,application/json" class="vh">
       <button type="button" class="ghost" id="blive" hidden>Back to live Todoist</button>
       <button type="button" class="ghost" id="bset">Todoist settings</button>
@@ -252,8 +291,8 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     </div>
     <div class="ft">
       <span class="sp"></span>
-      <button type="button" id="fcancel">Cancel</button>
-      <button type="submit" class="save" id="fsave">Save</button>
+      <button type="button" class="quiet" id="fcancel">Cancel</button>
+      <button type="submit" class="btn" id="fsave">Save</button>
     </div>
   </form>
 </dialog>
@@ -268,7 +307,7 @@ const DEFAULT_PROJECT='6RCV9m895gmfwxxr'; // "Side Projects" in Todoist
 const ORDER=['active','paused','idea','done'];
 const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Ideas',done:'Done'};
 const ONE={active:'Active',paused:'Paused',idea:'Idea',done:'Done'};
-const DAY=864e5, STALE=14, POLL=60000;
+const DAY=864e5, STALE=14, POLL=60000, UPN=6;
 const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs'};
 const MARK='**Projects Dashboard**';
 const PRI={p1:1,p2:2,p3:3,p4:4};
@@ -279,6 +318,7 @@ let sections=[];           // {id,name,description,archived,order,updated}
 const tasksBy=new Map();   // section id -> open tasks {id,content,priority,due,parentId,order}
 const items=new Map();     // dashboard projects
 let loaded=false, readOnly=false, backupMode=false, filter='all', query='', sort='order';
+let upAll=false, maxOpen=1; // Up next: show all, or the first UPN
 let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null, pollT=null;
 
 try{const p=JSON.parse(store.get(K.prefs)||'{}');if(p.filter in CHIP)filter=p.filter;if(['order','touched','status','name','tasks'].includes(p.sort))sort=p.sort}catch(e){}
@@ -446,13 +486,20 @@ function visible(){
   return list.sort(by[sort]||by.order);
 }
 const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(s.text)}"${readOnly?' disabled':''}>`;
+/* open tasks as a bar split by priority; its length is relative to the busiest project */
+function prog(p){
+  const open=p.steps.length,c={p1:0,p2:0,p3:0,p4:0};for(const s of p.steps)c[s.pri in c?s.pri:'p4']++;
+  const hi=['p1','p2','p3'].filter(k=>c[k]).map(k=>`${c[k]} ${k.toUpperCase()}`).join(', ');
+  const bar=open?`<div class="track" style="width:${Math.max(8,Math.round(open/maxOpen*100))}%" aria-hidden="true">${['p1','p2','p3','p4'].filter(k=>c[k]).map(k=>`<i class="${k}" style="flex:${c[k]}"></i>`).join('')}</div>`:'';
+  return `<div class="prog"><span><b>${open}</b> open task${open===1?'':'s'}${hi?' · '+hi:''}</span>${bar}</div>`;
+}
 function card(p){
   const nx=nextStep(p),st=isStale(p),open=p.steps.length;
   return `<article class="card ${p.status}" data-open="${esc(p.id)}" tabindex="0" aria-label="${esc(p.name)}">
     <div class="top"><span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
-    ${p.status==='done'&&!open?'':`<div class="prog"><span>${open} open task${open===1?'':'s'}</span></div>`}
+    ${p.status==='done'&&!open?'':prog(p)}
     ${nx&&p.status!=='done'?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${esc(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
@@ -460,6 +507,7 @@ function card(p){
 }
 function render(){
   const all=[...items.values()];
+  maxOpen=Math.max(1,...all.map(p=>p.steps.length));
   const n=s=>all.filter(p=>p.status===s).length;
   $('#new').disabled=!loaded||readOnly||!token;
   $('.nb').hidden=!token&&!backupMode;
@@ -471,7 +519,8 @@ function render(){
 
   const rank=p=>{const s=nextStep(p);return s?(+(s.pri||'p4')[1])*1e5+(s.due?Math.max(-9e4,Math.min(9e4,-days(dueDate(s.due).getTime()))):9e4):9e5};
   const act=all.filter(p=>p.status==='active').sort((x,y)=>rank(x)-rank(y)||x.order-y.order);
-  $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?act.map(p=>{
+  const more=$('#upmore');more.hidden=!loaded||act.length<=UPN;more.textContent=upAll?'Show fewer':`Show all ${act.length}`;
+  $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?(upAll?act:act.slice(0,UPN)).map(p=>{
     const nx=nextStep(p),st=isStale(p);
     const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?` · <em class="q">quiet for ${days(p.touched)} days</em>`:''}${nx&&nx.due?' · '+dueLabel(nx.due):''}</small>`;
     return nx?`<li><label>${tick(p,nx)}</label><div><b>${priFlag(nx)}${esc(nx.text)}</b>${meta}</div></li>`
@@ -481,7 +530,7 @@ function render(){
   const g=$('#grid');
   if(!token&&!backupMode){g.innerHTML='';return}
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
-  if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" data-new>New project</button>'}</div>`;return}
+  if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" class="btn" data-new>New project</button>'}</div>`;return}
   const list=visible();
   g.innerHTML=list.length?list.map(card).join(''):'<div class="empty"><b>Nothing here</b>No projects match this filter or search.</div>';
 }
@@ -616,6 +665,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='n'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!dlg.open&&!e.target.closest('input,textarea,select')){e.preventDefault();openDlg()}
 });
 $('#new').addEventListener('click',()=>openDlg());
+$('#upmore').addEventListener('click',()=>{upAll=!upAll;render()});
 $('#q').addEventListener('input',e=>{query=e.target.value;render()});
 $('#sort').addEventListener('change',e=>{sort=e.target.value;savePrefs();render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
