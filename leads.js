@@ -25,6 +25,7 @@ const token=()=>get('pd-todoist-token'), dashProject=()=>get('pd-todoist-project
 const M=()=>window.pdMd||{html:(s,o)=>esc(s),text:s=>String(s??'')}; // markdown helper from index.html
 const https=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 let leads=[], leadsSection=null, all=false, busy=false;
+const openSum=new Set(); // ids of leads whose summary is expanded ("more"), kept across redraws
 const isMaybe=l=>l.labels.some(x=>x.toLowerCase()===MAYBE);
 const inBackup=()=>{const b=document.getElementById('blive');return !!b&&!b.hidden};
 const toast=(m,undo)=>{if(typeof window.pdToast==='function')window.pdToast(m,undo);else msg(m)};
@@ -56,6 +57,20 @@ function parse(t){
     added:Date.parse(t.added_at||'')||0, snippet:blank>=0?d.slice(blank+2).trim():'', fromFinder:head.includes('**Lead Finder**'),
     labels:Array.isArray(t.labels)?t.labels.map(String):[]};
 }
+/* The summary under a lead's title: its snippet without the parts the card already shows or that say nothing.
+   Freelancer snippets start "Budget: … . Skills: … ." (the budget is on the meta line); Craigslist bodies can hold
+   "QR Code Link to This Post" / "show contact info"; some posts repeat their title first. */
+function summary(l){
+  let s=String(l.snippet||'').replace(/\s+/g,' ').trim()
+    .replace(/^Budget:.*?\.(?:\s+|$)(?:Skills:.*?\.(?:\s+|$))?/i,'')
+    .replace(/QR Code Link to This Post|show contact info|do NOT contact me with unsolicited services or offers\.?/gi,' ')
+    .replace(/\s+/g,' ').trim();
+  const t=String(l.title||'').replace(/\s+/g,' ').trim();
+  if(t&&s.toLowerCase().startsWith(t.toLowerCase()))s=s.slice(t.length).replace(/^[\s.:,;!\-–—|]+/,'');
+  return s;
+}
+/* The one place the summary's HTML is made: index.html's safe markdown subset (escapes for us) */
+const sumHtml=s=>M().html(s);
 const ago=t=>{if(!t)return '';const d=Math.round((Date.now()-t)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
 
 async function load(){
@@ -77,12 +92,13 @@ async function load(){
 function card(l){
   const meta=[l.source,l.where].filter(Boolean).map(esc).join(' · ');
   const when=l.posted?'posted '+ago(l.posted):l.added?'found '+ago(l.added):'';
+  const sum=summary(l), open=openSum.has(l.id);
   return `<li class="ld">
     <div class="ldt"><span class="lds" title="Fit score">${l.score||'–'}</span>
       <b>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${M().html(l.title,{links:false})} ↗</a>`:M().html(l.title)}</b></div>
+    ${sum?`<div class="ldsum"><p${open?' class="open"':''}>${sumHtml(sum)}</p>${sum.length>80?`<button type="button" class="quiet ldmo" data-lead-more="${esc(l.id)}" aria-expanded="${open}">${open?'less':'more'}</button>`:''}</div>`:''}
     ${meta?`<small>${meta}${when?' · '+esc(when):''}</small>`:when?`<small>${esc(when)}</small>`:''}
     ${l.why?`<div class="tags">${l.why.split('|').map(s=>s.trim()).filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}</div>`:''}
-    ${l.snippet?`<p class="ldp">${M().html(l.snippet.length>220?l.snippet.slice(0,220)+'…':l.snippet)}</p>`:''}
     <div class="lda"><button type="button" class="ghost" data-lead-proj="${esc(l.id)}">Make project</button>${isMaybe(l)
       ?`<button type="button" class="ghost" data-lead-new="${esc(l.id)}">Back to new</button>`
       :`<button type="button" class="ghost" data-lead-maybe="${esc(l.id)}">Maybe</button>`}<button type="button" class="ldx" data-lead-x="${esc(l.id)}">Dismiss</button></div>
@@ -100,6 +116,15 @@ function draw(){
   const more=$('#ldmore');more.hidden=fresh.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${fresh.length}`;
   const mb=$('#ldmaybe');
   if(mb){mb.hidden=!maybe.length;$('#ldmn').textContent=maybe.length?'('+maybe.length+')':'';$('#ldmlist').innerHTML=maybe.map(card).join('')}
+  fit();
+}
+/* "more" shows only where the clamped summary is actually cut off (measured; skipped while its group is closed) */
+function fit(){
+  document.querySelectorAll('#leads .ldsum').forEach(d=>{
+    const p=d.firstElementChild, b=d.querySelector('.ldmo');
+    if(!b||p.classList.contains('open')||!p.clientHeight)return;
+    b.hidden=p.scrollHeight-p.clientHeight<10; // a few px is glyph overhang, a cut-off line is ~25px
+  });
 }
 function msg(t,err){const m=$('#ldmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
 
@@ -152,8 +177,13 @@ document.addEventListener('click',e=>{
   const p=e.target.closest('[data-lead-proj]');if(p){act(p.dataset.leadProj,true);return}
   const m=e.target.closest('[data-lead-maybe]');if(m){setMaybe(m.dataset.leadMaybe,true);return}
   const n=e.target.closest('[data-lead-new]');if(n){setMaybe(n.dataset.leadNew,false);return}
+  const o=e.target.closest('[data-lead-more]');
+  if(o){const id=o.dataset.leadMore,on=!openSum.has(id);on?openSum.add(id):openSum.delete(id);
+    o.previousElementSibling.classList.toggle('open',on);o.textContent=on?'less':'more';o.setAttribute('aria-expanded',on);return}
   if(e.target.closest('#ldmore')){all=!all;draw()}
 });
+document.getElementById('ldmaybe')?.addEventListener('toggle',fit);
+{let r=0;window.addEventListener('resize',()=>{cancelAnimationFrame(r);r=requestAnimationFrame(fit)})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load()});
 document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(load,0)});
