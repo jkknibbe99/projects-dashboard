@@ -42,7 +42,7 @@ input[type=checkbox]:disabled{opacity:.35;cursor:default;border-style:dashed}
 .f{display:grid;gap:6px;font-weight:700;font-size:19px}
 .f small{font-weight:300;font-size:16px;color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* ---------- header ---------- */
 .nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 18px;padding:12px 0 4px}
@@ -279,7 +279,8 @@ dialog:focus-visible{outline:none}
   .w{max-width:1600px}
   .lay{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,30vw,460px);gap:24px;align-items:start}
   .off .lay,.failed .lay{display:block} /* setup and first-load errors: nothing for the side column to show */
-  .side{order:0;position:sticky;top:0;max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:12px 6px 24px 4px;margin:0 -6px 0 -4px;gap:12px;scrollbar-width:thin;scrollbar-color:var(--acm) transparent}
+  .side{order:0;position:sticky;top:0;max-height:calc(100vh - var(--hh,64px));max-height:calc(100dvh - var(--hh,64px));overflow-y:auto;overscroll-behavior:contain;padding:12px 6px 24px 4px;margin:0 -6px 0 -4px;gap:12px;scrollbar-width:thin;scrollbar-color:var(--acm) transparent}
+  .bk{margin-bottom:24px}
   .panel.pp{padding:0 18px}.pp:not(.shut){padding-bottom:18px}
   .side :is(.up,.ldl){grid-template-columns:minmax(0,1fr);gap:8px}
   .side :is(.up li,.ld){padding:12px 14px}
@@ -967,6 +968,11 @@ document.addEventListener('click',e=>{
 });
 WIDE.addEventListener?WIDE.addEventListener('change',panels):WIDE.addListener(panels);
 panels();
+const hdr=$('header');
+const setHdr=()=>{if(hdr)document.documentElement.style.setProperty('--hh',Math.ceil(hdr.getBoundingClientRect().height)+'px')};
+setHdr();
+if(hdr&&window.ResizeObserver)new ResizeObserver(setHdr).observe(hdr);
+addEventListener('resize',setHdr);
 
 /* ---------- page events ---------- */
 document.addEventListener('click',e=>{
