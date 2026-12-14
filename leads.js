@@ -62,6 +62,7 @@ async function load(){
     }
   }catch(e){msg('Couldn’t load leads from Todoist. '+(e.message||''),true)}
   busy=false;draw();
+  document.dispatchEvent(new Event('pd:leads-loaded')); // index.html keeps its first-load preloader up until this
 }
 
 function card(l){
