@@ -33,6 +33,7 @@ label.ghost{display:inline-flex;border:1px solid var(--ac);align-items:center;cu
 input,select,textarea{font:inherit;font-size:18px;font-weight:400;color:var(--ink);background:var(--inp);border:1px solid var(--line);border-radius:12px;padding:8px 14px 6px;min-height:44px;width:100%}
 input::placeholder,textarea::placeholder{color:#7d918b}
 input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none;box-shadow:0 0 0 3px rgba(34,179,147,.35)}
+select{appearance:none;-webkit-appearance:none;padding-right:40px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2322b393' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px}
 select option{background:var(--bg)}
 textarea{resize:vertical}
 input[type=checkbox]{-webkit-appearance:none;appearance:none;width:24px;height:24px;min-height:0;padding:0;margin:0;flex:none;border:2px solid var(--ac);border-radius:7px;background:rgba(10,20,17,.6);cursor:pointer;transition:background-color .15s}
@@ -136,7 +137,7 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .ida{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-9px 0}
 .ida button{font-size:17px;min-height:44px}
 .ida .ldx{padding:2px 12px 0}
-.ida select{width:auto;min-height:44px;font-size:17px;padding:4px 10px 2px}
+.ida select{width:auto;min-height:44px;font-size:17px;padding:4px 36px 2px 12px;background-position:right 12px center}
 .idadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .idadd input{flex:1 1 240px;width:auto}.idadd select{width:auto;flex:none}
 .idmig{margin-bottom:14px;padding:14px 16px;border:1px dashed var(--ac);border-radius:15px;display:grid;gap:10px}
