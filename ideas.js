@@ -28,6 +28,7 @@ const tierRank=t=>t?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
 
 let raw=null, pid='', ro=true, main=null, legacy=[], ideas=[], subsOf=new Map();
 let all=false, plan=false, working=false, drag=null, held=null, chain=Promise.resolve(), saving=0;
+const iddlg=$('#iddlg'), idform=$('#idform');
 
 /* raw Todoist sections and tasks (REST v1 or backup sync format) -> ideas */
 function take(d){
@@ -94,10 +95,13 @@ function draw(){
   drawMerge();
   const list=all?ideas:ideas.slice(0,SHOW);
   const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist .idh'); // keep keyboard focus on the handle across redraws
-  $('#idlist').innerHTML=ideas.length?list.map(row).join(''):`<li class="lde">No ideas yet.${ro?'':' Add one below.'}</li>`;
+  $('#idlist').innerHTML=ideas.length?list.map(row).join(''):`<li class="lde">No ideas yet.${ro?'':' Press Add above.'}</li>`;
   if(fh){const f=document.querySelector(`.idh[data-idea-drag="${CSS.escape(fh.dataset.ideaDrag)}"]`);if(f)f.focus()}
   const more=$('#idmore');more.hidden=ideas.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${ideas.length}`;
-  $('#idadd').hidden=ro;
+  const addBtn=$('#idnew');
+  if(addBtn)addBtn.hidden=ro;
+  box.classList.toggle('can-add',!ro);
+  if(ro&&iddlg&&iddlg.open)iddlg.close();
 }
 function msg(t,err){const m=$('#idmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
 const fail=(what,e)=>{msg('Couldn’t '+what+'. '+((e&&e.message)||''),true);api.refresh()};
@@ -169,15 +173,47 @@ async function dismiss(id){
 }
 function busy(id,on){document.querySelectorAll(`.idi[data-idea="${CSS.escape(id)}"] .ida :is(button,select)`).forEach(b=>b.disabled=on)}
 
-async function add(text,tier){
-  if(working)return;working=true;
-  const inp=$('#idtext');inp.disabled=true;
+function fdmsg(t,err){const m=$('#idfdmsg');if(!m)return;m.textContent=t||'';m.className='stat'+(err?' err':'')}
+function setFormBusy(on){if(!idform)return;for(const el of idform.querySelectorAll('input,select,textarea,button'))el.disabled=on}
+function openAdd(){if(ro||working||!iddlg||!idform)return;idform.reset();fdmsg('');setFormBusy(false);iddlg.showModal();$('#idname').focus()}
+
+async function submitAdd(e){
+  e.preventDefault();
+  if(ro||working)return;
+  const rawName=$('#idname').value.trim();
+  if(!rawName){fdmsg('Give the idea a name first.',true);$('#idname').focus();return}
+  const cleanName=rawName.replace(/\s+/g,' ');
+  const tier=$('#idtier').value;
+  const rawUrl=$('#idurl').value.trim();
+  let url='';
+  if(rawUrl){
+    const candidate=/^[a-z][a-z0-9+.-]*:(?:\/\/|(?!\d+(?:[/?#]|$)))/i.test(rawUrl)?rawUrl:'https://'+rawUrl;
+    try{const u=new URL(candidate);if(u.protocol==='https:')url=https(candidate)}catch(err){}
+    if(!url){fdmsg('Link must be an https:// address with no spaces.',true);$('#idurl').focus();return}
+  }
+  const desc=$('#iddesc').value.replace(/\r/g,'').trim();
+  const content=url?`[${cleanName.replace(/\]\(/g,'] (')}](${url})`:cleanName;
+  working=true;setFormBusy(true);fdmsg('Saving to Todoist…');
   try{
     const sid=await ensureMain();
-    await post('/tasks',{content:text,project_id:pid,section_id:sid,...(tier?{labels:[tier]}:{})}); // new ideas go to the bottom; drag them up
-    inp.value='';$('#idtier').value='';msg('Added “'+text+'” at the bottom of the list.');
-  }catch(e){msg('Couldn’t add that idea. '+((e&&e.message)||''),true)}
-  working=false;inp.disabled=false;inp.focus();held=null;api.refresh();
+    const body={content,project_id:pid,section_id:sid};
+    if(desc)body.description=desc;
+    if(tier)body.labels=[tier];
+    const created=await post('/tasks',body); // new ideas go to the bottom; drag them up
+    if(created&&created.id){
+      const item={id:String(created.id),content,desc,labels:tier?[tier]:[],tier,sectionId:sid,legacy:null,
+        order:ideas.length?Math.max(...ideas.map(x=>x.order))+1:0};
+      const idx=ideas.findIndex(x=>x.legacy);
+      if(idx<0)ideas.push(item);else ideas.splice(idx,0,item);
+    }
+    working=false;setFormBusy(false);iddlg.close();msg('');
+    api.toast('Added “'+cleanName+'” to Project ideas.');
+    held=null;draw();api.refresh();
+  }catch(err){
+    working=false;setFormBusy(false);
+    fdmsg('Couldn’t add that idea. '+((err&&err.message)||''),true);
+    flushHeld();
+  }
 }
 
 async function merge(){
@@ -245,6 +281,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   if(ro)return;
+  if(e.target.closest('#idnew')){openAdd();return}
   const s=e.target.closest('[data-idea-start]');if(s){start(s.dataset.ideaStart);return}
   const x=e.target.closest('[data-idea-x]');if(x){dismiss(x.dataset.ideaX);return}
   if(e.target.closest('[data-idea-plan]')){plan=!plan;drawMerge();return}
@@ -252,7 +289,13 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#idmore')){all=!all;draw()}
 });
 document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closest('[data-idea-tier]');if(t&&!ro)setTier(t.dataset.ideaTier,t.value)});
-$('#idadd').addEventListener('submit',e=>{e.preventDefault();const v=$('#idtext').value.trim();if(v&&!ro)add(v,$('#idtier').value)});
+if(idform)idform.addEventListener('submit',submitAdd);
+if($('#idcancel'))$('#idcancel').addEventListener('click',()=>{if(!working&&iddlg)iddlg.close()});
+if(iddlg){
+  iddlg.addEventListener('click',e=>{if(e.target===iddlg&&!working)iddlg.close()});
+  iddlg.addEventListener('cancel',e=>{if(working)e.preventDefault()});
+  iddlg.addEventListener('close',()=>{const b=$('#idnew');if(b&&!b.hidden)b.focus()});
+}
 
 take(api.last);
 })();

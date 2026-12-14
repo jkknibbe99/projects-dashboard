@@ -149,8 +149,16 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .ida button{font-size:17px;min-height:44px}
 .ida .ldx{padding:2px 12px 0}
 .ida select{width:auto;min-height:44px;font-size:17px;padding:4px 36px 2px 12px;background-position:right 12px center}
-.idadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.idadd input{flex:1 1 240px;width:auto}.idadd select{width:auto;flex:none}
+#ideas .phead{position:relative}
+#ideas:not(.shut) .phead{border-bottom:2px solid var(--ac);margin-bottom:16px}
+#ideas:not(.shut) h2{border-bottom:0;margin-bottom:0}
+#ideas .pt{position:relative;flex-wrap:wrap;align-content:center;padding:6px 24px 4px 0}
+#ideas.can-add .pt{padding-right:96px}
+#ideas .pt::after{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+#ideas .pt[aria-expanded=true]::after{transform:translateY(-50%) rotate(180deg)}
+#idnew{position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:17px;min-height:44px;padding:2px 14px 0;white-space:nowrap}
+#idnew[hidden]{display:none}
+#iddlg{width:min(560px,calc(100% - 20px))}
 .idmig{margin-bottom:14px;padding:14px 16px;border:1px dashed var(--ac);border-radius:15px;display:grid;gap:10px}
 .idmig p{margin:0;color:var(--mute)}
 .idmig ol{margin:0;padding-left:24px;font-size:18px;max-height:340px;overflow:auto}
@@ -382,16 +390,14 @@ dialog:focus-visible{outline:none}
 <script src="leads.js" defer></script>
 <!-- Project ideas panel: open tasks of the "Project ideas" section of the dashboard project, in your own drag order. Logic in ideas.js. -->
 <section class="panel pp" id="ideas" hidden>
-  <h2><button type="button" class="pt" aria-expanded="false" aria-controls="idb">Project ideas <small id="idn"></small></button></h2>
+  <div class="phead">
+    <h2><button type="button" class="pt" aria-expanded="false" aria-controls="idb">Project ideas <small id="idn"></small></button></h2>
+    <button type="button" class="ghost" id="idnew" aria-label="Add an idea" hidden>Add</button>
+  </div>
   <div class="pb" id="idb">
     <div id="idmig"></div>
     <ol class="idl" id="idlist"></ol>
     <button type="button" class="ghost" id="idmore" hidden></button>
-    <form class="idadd" id="idadd">
-      <label class="vh" for="idtext">New idea</label><input id="idtext" placeholder="Add an idea" autocomplete="off">
-      <label class="vh" for="idtier">Money tier</label><select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
-      <button type="submit" class="ghost">Add</button>
-    </form>
     <div class="stat" id="idmsg" role="status"></div>
     <p class="pfoot"><a class="tdl" id="idtd" target="_blank" rel="noopener">Open in Todoist ↗</a></p>
   </div>
@@ -461,6 +467,34 @@ dialog:focus-visible{outline:none}
     <button type="button" class="quiet" id="dkeep">Keep it</button>
     <button type="button" class="ghost" id="ddone">Archive instead</button>
   </div>
+</dialog>
+<!-- Add idea dialog (logic in ideas.js) -->
+<dialog id="iddlg" aria-labelledby="idtitle">
+  <form id="idform" method="dialog" novalidate>
+    <div class="dh"><h2 id="idtitle">New idea</h2></div>
+    <div class="db">
+      <label class="f">Idea
+        <input id="idname" placeholder="What’s the idea?" autocomplete="off">
+      </label>
+      <div class="row2">
+        <label class="f">Money tier
+          <select id="idtier"><option value="">No $</option><option>$</option><option>$$</option><option>$$$</option></select>
+        </label>
+        <label class="f">Link
+          <input id="idurl" type="url" placeholder="https://… (optional)" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <label class="f">Notes
+        <textarea id="iddesc" rows="4" placeholder="Details, rough scope, why it’s worth doing…"></textarea>
+      </label>
+      <div class="stat" id="idfdmsg" role="status"></div>
+    </div>
+    <div class="ft">
+      <span class="sp"></span>
+      <button type="button" class="quiet" id="idcancel">Cancel</button>
+      <button type="submit" class="btn" id="idsave">Add idea</button>
+    </div>
+  </form>
 </dialog>
 <div id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 
@@ -938,7 +972,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('.card')){e.preventDefault();openDlg(e.target.dataset.open)}
-  if(e.key==='n'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!dlg.open&&!e.target.closest('input,textarea,select')){e.preventDefault();openDlg()}
+  if(e.key==='n'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select')){e.preventDefault();openDlg()}
 });
 $('#new').addEventListener('click',()=>openDlg());
 $('#upmore').addEventListener('click',()=>{upAll=!upAll;render()});
