@@ -57,14 +57,15 @@ function flushHeld(){if(held&&!drag&&!working&&!saving){const h=held;held=null;t
 /* ---------- render ---------- */
 const title=c=>{const m=c.match(/^\[(.*)\]\((\S+)\)$/s);return m?{text:m[1],url:https(m[2])}:{text:c,url:''}};
 const plain=c=>M().text(title(c).text);
+const pill=(t,tip)=>`<span class="tier t${tierRank(t)}"${tip?` title="${tip}"`:''}>${esc(t)}</span>`; // $$$ filled, $$ outlined, $ quiet
 function row(x,i){
   const t=title(x.content),subs=(subsOf.get(x.id)||[]).length;
   const meta=[x.legacy&&'in “'+x.legacy.name+'”',subs&&subs+' subtask'+(subs===1?'':'s')].filter(Boolean).map(esc).join(' · ');
   const canDrag=!ro&&!legacy.length;
   const tierSel=ro||x.legacy?'':`<label class="vh" for="idt-${esc(x.id)}">Money tier</label><select id="idt-${esc(x.id)}" data-idea-tier="${esc(x.id)}">${['',...TIERS].map(v=>`<option value="${v}"${v===x.tier?' selected':''}>${v||'No $'}</option>`).join('')}</select>`;
   return `<li class="idi" data-idea="${esc(x.id)}">
-    <button type="button" class="idh" data-idea-drag="${esc(x.id)}"${canDrag?'':' disabled'} aria-label="Rank ${i+1}: ${esc(plain(x.content))}${canDrag?'. Drag, or press the up and down arrow keys, to move it':''}">${i+1}</button>
-    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}${x.tier?`<span class="tier" title="Money tier">${esc(x.tier)}</span>`:''}</b>
+    <button type="button" class="idh" data-idea-drag="${esc(x.id)}"${canDrag?'':' disabled'} aria-label="Rank ${i+1}: ${esc(plain(x.content))}${canDrag?'. Drag, or press the up and down arrow keys, to move it':''}"><span class="grip" aria-hidden="true"></span><span class="rk">${i+1}</span></button>
+    <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}${x.tier?` ${pill(x.tier,'Money tier')}`:''}</b>
       ${meta?`<small>${meta}</small>`:''}
       ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}</div>
     ${ro?'':`<div class="ida">${tierSel}<button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
@@ -81,7 +82,7 @@ function drawMerge(){
       <div class="row"><button type="button" class="ghost" data-idea-plan>Preview the merge</button></div>`;return;
   }
   box.innerHTML=`<p><b>Merge preview: nothing has changed yet.</b> ${main?'':`A “${MAIN}” section will be added. `}These ${lg.length} idea${lg.length===1?'':'s'} will move into “${MAIN}” in this order, after any already there, and get their tier as a label. Descriptions, subtasks, comments and dates stay as they are.</p>
-    <ol>${lg.map(x=>`<li>${esc(plain(x.content))}${x.tier?`<span class="tier">${esc(x.tier)}</span>`:''} <small>from “${esc(x.legacy.name)}”${x.tier&&!x.labels.includes(x.tier)?' · adds label '+esc(x.tier):''}</small></li>`).join('')}</ol>
+    <ol>${lg.map(x=>`<li>${esc(plain(x.content))}${x.tier?` ${pill(x.tier)}`:''} <small>from “${esc(x.legacy.name)}”${x.tier&&!x.labels.includes(x.tier)?' · adds label '+esc(x.tier):''}</small></li>`).join('')}</ol>
     <p>Then ${legacy.length===1?'this section is':'these sections are'} archived (you can unarchive in Todoist): ${esc(names)}.</p>
     <div class="row"><button type="button" class="btn" data-idea-merge${working?' disabled':''}>Merge ${lg.length} idea${lg.length===1?'':'s'}</button><button type="button" class="quiet" data-idea-plan>Cancel</button></div>`;
 }
@@ -92,7 +93,9 @@ function draw(){
   $('#idtd').href='https://app.todoist.com/app/project/'+encodeURIComponent(pid);
   drawMerge();
   const list=all?ideas:ideas.slice(0,SHOW);
+  const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#idlist .idh'); // keep keyboard focus on the handle across redraws
   $('#idlist').innerHTML=ideas.length?list.map(row).join(''):`<li class="lde">No ideas yet.${ro?'':' Add one below.'}</li>`;
+  if(fh){const f=document.querySelector(`.idh[data-idea-drag="${CSS.escape(fh.dataset.ideaDrag)}"]`);if(f)f.focus()}
   const more=$('#idmore');more.hidden=ideas.length<=SHOW;more.textContent=all?'Show fewer':`Show all ${ideas.length}`;
   $('#idadd').hidden=ro;
 }
