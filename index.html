@@ -262,15 +262,25 @@ dialog:focus-visible{outline:none}
 .db{padding:16px 24px 20px;display:grid;gap:16px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.steps li{display:flex;gap:6px;align-items:flex-start}
-.steps li label{flex:none;padding:10px;margin:-8px -4px -4px}
-.steps li.ro{padding:6px 0;gap:10px;font-size:19px}
-.steps li>span{min-width:0;overflow-wrap:anywhere}
+.steps li{display:block}
+.srow{display:flex;gap:6px;align-items:flex-start}
+.srow label{flex:none;padding:10px;margin:-8px -4px -4px}
+.steps li.ro{display:flex;gap:10px;padding:6px 0;font-size:19px}
+.sbody{flex:1;min-width:0;overflow-wrap:anywhere;padding:2px 0}
+.steps.can-edit .sbody{cursor:pointer;border-radius:8px;padding:2px 6px;margin:-2px -6px}
+.stxt{display:block}
+.sdesc{margin:2px 0 0;font-size:16px;line-height:1.4;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere}
+.sed{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0;margin:-8px -6px -8px 0;border-color:transparent;color:var(--mute)}
+.subs{list-style:none;margin:6px 0 2px 26px;padding:0 0 0 12px;border-left:1px solid var(--edge);display:grid;gap:6px}
 .th{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-10px -8px -10px -10px;padding:0;border:0;border-radius:12px;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .th .grip{width:10px;height:16px;background:radial-gradient(circle,currentColor 1.6px,transparent 2.1px) 0 0/5px 5.33px}
 .steps li.drag{background:rgba(23,150,122,.12);border-radius:12px}
 .steps li.drag .th{cursor:grabbing;background:rgba(23,150,122,.18);color:var(--act)}
-.addrow{display:flex;gap:8px}.addrow select{width:auto;flex:none}
+.addbox{display:grid;gap:8px;margin-top:4px}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.addrow input:not([type=date]){flex:1 1 180px;min-width:0}
+.addrow select,.addrow button{width:auto;flex:none}
+.addrow input[type=date]{width:auto;flex:0 1 auto;min-width:0}
 .ft{display:flex;flex-wrap:wrap;gap:10px;padding:14px 24px calc(14px + var(--sb));border-top:1px solid var(--line);position:sticky;bottom:0;background:rgba(20,33,30,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .ft .sp{flex:1}
 /* Delete project: coral, kept apart from Save on the left of the footer; the final step is a separate small dialog */
@@ -279,6 +289,12 @@ dialog:focus-visible{outline:none}
 #ddlg{width:min(520px,calc(100% - 20px))}
 #ddlg h2{overflow-wrap:anywhere}#ddlg h2 span{color:var(--warn)}
 #ddlg .db p{margin:0;font-size:19px}#ddlg .db p.dim{color:var(--mute)}
+#tdlg{width:min(560px,calc(100% - 20px))}
+.tsub{margin:4px 0 0;font-size:16px;color:var(--mute);overflow-wrap:anywhere}
+.duerow{display:flex;gap:8px;align-items:center}
+.duerow input[type=date]{flex:1;min-width:0}
+.duerow button{flex:none}
+.subs-in{margin-bottom:4px}
 #itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
 
 /* ---------- toast ---------- */
@@ -302,6 +318,7 @@ dialog:focus-visible{outline:none}
   .idtag.tier.t3:hover,.idpick.tier.t3[aria-pressed=true]:hover{background:var(--acf);filter:brightness(90%);color:#fff}
   .rh:hover{background:rgba(23,150,122,.12);color:var(--act)}
   .th:hover{background:rgba(23,150,122,.12);color:var(--act)}
+  .sed:hover,.steps.can-edit .sbody:hover{background:rgba(23,150,122,.12);color:#fff}
   .grid.rdrag .card:hover{transform:none}.grid.rdrag .card:not(.drag):hover{box-shadow:none;border-color:var(--edge)}
 }
 /* Laptops: two columns, the side panels in a sticky column that scrolls on its own */
@@ -330,6 +347,7 @@ dialog:focus-visible{outline:none}
   .bar #chips::-webkit-scrollbar{display:none}
   .idi{padding:14px 12px 14px 4px;column-gap:6px;row-gap:16px}.idh{gap:6px;padding:0 6px}.ida{grid-column:1/-1;margin:0 0 -4px 8px}
   .dh{padding:18px 16px 4px}.db{padding:14px 16px 16px}.ft{padding-left:16px;padding-right:16px}
+  .subs{margin-left:16px;padding-left:10px}
   .dw{display:none}#dlg .ft button{padding-left:14px;padding-right:14px}
   #ddlg .ft{flex-direction:column}#ddlg .ft .sp{display:none}#ddlg .ft button{width:100%}#dgo{order:3} /* phones: safe choices first, Delete forever last */
   .card{padding:18px 16px}
@@ -466,13 +484,20 @@ dialog:focus-visible{outline:none}
       </div>
       <div class="f" id="taskrow">
         <span>Tasks <a class="tdl" id="topen" target="_blank" rel="noopener">Open in Todoist ↗</a></span>
-        <small>Tick to complete. Drag handles (or use arrow keys) to reorder. Set dates and anything else in Todoist.</small>
+        <small>Tick to complete. Drag handles (or use arrow keys) to reorder. Click a task or Edit to set priority, due date, description, or subtasks.</small>
         <ul class="steps" id="fsteps"></ul>
-        <div class="addrow">
-          <label class="vh" for="fadd">Add a task</label>
-          <input id="fadd" placeholder="Add a task and press Enter" autocomplete="off">
-          <label class="vh" for="fpri">Priority</label>
-          <select id="fpri"><option value="p4">P4</option><option value="p3">P3</option><option value="p2">P2</option><option value="p1">P1</option></select>
+        <div class="addbox">
+          <div class="addrow">
+            <label class="vh" for="fadd">Add a task</label>
+            <input id="fadd" placeholder="Add a task and press Enter" autocomplete="off">
+            <label class="vh" for="fpri">Priority</label>
+            <select id="fpri"><option value="p4">P4</option><option value="p3">P3</option><option value="p2">P2</option><option value="p1">P1</option></select>
+            <input id="fdue" type="date" aria-label="Due date">
+            <button type="button" class="quiet" id="faddnote" aria-expanded="false" aria-controls="fadddesc">+ Note</button>
+            <button type="button" class="ghost" id="faddbtn">Add</button>
+          </div>
+          <label class="vh" for="fadddesc">Task description</label>
+          <textarea id="fadddesc" rows="2" placeholder="Task description (optional)" hidden></textarea>
         </div>
       </div>
       <label class="f">Tags <small>Separate with commas</small>
@@ -509,6 +534,53 @@ dialog:focus-visible{outline:none}
     <button type="button" class="quiet" id="dkeep">Keep it</button>
     <button type="button" class="ghost" id="ddone">Archive instead</button>
   </div>
+</dialog>
+<!-- Edit task dialog (stacked over #dlg) -->
+<dialog id="tdlg" aria-labelledby="ttitle" tabindex="-1">
+  <form id="tform" method="dialog" novalidate>
+    <div class="dh">
+      <h2 id="ttitle">Edit task</h2>
+      <p class="tsub" id="tparent" hidden></p>
+    </div>
+    <div class="db">
+      <label class="f">Task name
+        <input id="tname" placeholder="Task name" autocomplete="off">
+      </label>
+      <div class="row2">
+        <label class="f">Priority
+          <select id="tpri"><option value="p4">P4</option><option value="p3">P3</option><option value="p2">P2</option><option value="p1">P1</option></select>
+        </label>
+        <div class="f">
+          <label for="tdue">Due date <small id="tduehint"></small></label>
+          <div class="duerow">
+            <input id="tdue" type="date">
+            <button type="button" class="quiet" id="tdueclr" hidden>Clear</button>
+          </div>
+        </div>
+      </div>
+      <label class="f">Description
+        <textarea id="tdesc" rows="3" placeholder="Details, notes, links…"></textarea>
+      </label>
+      <div class="f" id="tsubsrow">
+        <span>Subtasks <small id="tsubsn"></small></span>
+        <ul class="steps subs-in" id="tsubs"></ul>
+        <div class="addrow subadd">
+          <label class="vh" for="tsubadd">Add a subtask</label>
+          <input id="tsubadd" placeholder="Add a subtask and press Enter" autocomplete="off">
+          <label class="vh" for="tsubpri">Subtask priority</label>
+          <select id="tsubpri"><option value="p4">P4</option><option value="p3">P3</option><option value="p2">P2</option><option value="p1">P1</option></select>
+          <input id="tsubdue" type="date" aria-label="Subtask due date">
+          <button type="button" class="ghost" id="tsubbtn">Add</button>
+        </div>
+      </div>
+      <div class="stat" id="tdstat" role="status"></div>
+    </div>
+    <div class="ft">
+      <span class="sp"></span>
+      <button type="button" class="quiet" id="tcancel">Cancel</button>
+      <button type="submit" class="btn" id="tsave">Save task</button>
+    </div>
+  </form>
 </dialog>
 <!-- Add / edit idea dialog (logic in ideas.js) -->
 <dialog id="iddlg" aria-labelledby="idtitle">
@@ -681,7 +753,15 @@ const todoist={
   updateSection:(id,f)=>post('/sections/'+encodeURIComponent(id),f),
   archive:(id,yes)=>post('/sections/'+encodeURIComponent(id)+(yes?'/archive':'/unarchive')),
   deleteSection:id=>T('/sections/'+encodeURIComponent(id),{method:'DELETE'}), // the section and every task in it; 204, no undo
-  addTask:(sectionId,content,priority)=>post('/tasks',{content,project_id:projectId,section_id:sectionId,priority:5-Number(priority.slice(1))}),
+  addTask:(sectionId,content,{pri='p4',due='',desc='',parentId=''}={})=>{
+    const body={content,priority:5-Number((pri||'p4').slice(1))};
+    if(parentId)body.parent_id=parentId; // Todoist inherits project & section from parent; NEVER send section_id or project_id together with parent_id
+    else{body.project_id=projectId;body.section_id=sectionId}
+    if(due)body.due_date=due;
+    if(desc)body.description=desc;
+    return post('/tasks',body);
+  },
+  updateTask:(id,fields)=>post('/tasks/'+encodeURIComponent(id),fields),
   closeTask:id=>post('/tasks/'+encodeURIComponent(id)+'/close'),
   reopenTask:id=>post('/tasks/'+encodeURIComponent(id)+'/reopen')
 };
@@ -693,17 +773,27 @@ const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u
 
 /* Todoist's own format (from the API or a backup file) -> what the page uses */
 const sec=s=>({id:String(s.id),name:String(s.name||''),description:String(s.description||''),archived:!!s.is_archived,order:Number(s.section_order)||0,updated:Date.parse(s.updated_at||'')||0});
-const task=(t,i)=>({id:String(t.id),content:String(t.content||''),sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
-  priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',order:t.child_order!=null?Number(t.child_order):i});
+const task=(t,i)=>({id:String(t.id),content:String(t.content||''),desc:String(t.description||'').replace(/\r/g,'').trim(),
+  sectionId:t.section_id?String(t.section_id):'',parentId:t.parent_id?String(t.parent_id):null,
+  priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',
+  dueRecurring:!!(t.due&&t.due.is_recurring),dueString:t.due&&t.due.string?String(t.due.string):'',
+  order:t.child_order!=null?Number(t.child_order):i});
 function take(rawSections,rawTasks){
   pdApi.last={sections:rawSections,tasks:rawTasks,projectId,readOnly:backupMode};
   document.dispatchEvent(new CustomEvent('pd:data',{detail:pdApi.last}));
   sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId&&String(s.name||'').trim().toLowerCase()!=='leads'&&!ideaKind(s.name)).map(sec); // "Leads" is the Leads panel (leads.js), not a project
   tasksBy.clear();
-  rawTasks.filter(t=>t&&t.id&&!t.checked&&!t.is_deleted&&String(t.project_id||projectId)===projectId).forEach((t,i)=>{
-    const x=task(t,i);if(!x.sectionId)return;
+  const open=rawTasks.filter(t=>t&&t.id&&!t.checked&&!t.is_deleted&&String(t.project_id||projectId)===projectId).map((t,i)=>task(t,i));
+  const byId=new Map(open.map(x=>[x.id,x]));
+  for(const x of open){
+    if(!x.sectionId&&x.parentId){
+      const seen=new Set([x.id]);let cur=byId.get(x.parentId);
+      while(cur&&!cur.sectionId&&cur.parentId&&!seen.has(cur.id)){seen.add(cur.id);cur=byId.get(cur.parentId)}
+      if(cur&&cur.sectionId)x.sectionId=cur.sectionId;
+    }
+    if(!x.sectionId)continue;
     if(!tasksBy.has(x.sectionId))tasksBy.set(x.sectionId,[]);tasksBy.get(x.sectionId).push(x);
-  });
+  }
 }
 
 let busy=false;
@@ -735,9 +825,19 @@ setTimeout(reveal,10000); // never hide the page for long if Todoist hangs
 
 /* ---------- build dashboard projects ---------- */
 function stepsFor(id){
-  return (tasksBy.get(id)||[]).filter(t=>!t.parentId).map((t,i)=>({t,i}))
-    .sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i)
-    .map(({t})=>({id:t.id,text:t.content,pri:PRI[t.priority]?t.priority:'p4',due:t.due||''}));
+  const byParent=new Map();
+  (tasksBy.get(id)||[]).forEach((t,i)=>{
+    const k=t.parentId||'';
+    if(!byParent.has(k))byParent.set(k,[]);
+    byParent.get(k).push({t,i});
+  });
+  for(const arr of byParent.values())arr.sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i);
+  const seen=new Set();
+  const build=(pid,depth)=>depth>4?[]:(byParent.get(pid)||[]).filter(({t})=>!seen.has(t.id)).map(({t})=>{
+    seen.add(t.id);
+    return {id:t.id,text:t.content,desc:t.desc||'',pri:PRI[t.priority]?t.priority:'p4',due:t.due||'',dueRecurring:!!t.dueRecurring,dueString:t.dueString||'',parentId:t.parentId||null,subs:build(t.id,depth+1)};
+  });
+  return build('',0);
 }
 function rebuild(){
   items.clear();
@@ -748,13 +848,15 @@ function rebuild(){
   }
   render();
   if(dlg.open&&draft&&!isNew&&!stepDrag){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
+  if(tdlg.open&&editTaskId){if(!draft||!findTask(draft.id,editTaskId))tdlg.close();else drawTaskSubs()}
 }
 
 /* ---------- render ---------- */
+const stepSearch=s=>[s.text,s.desc,...(s.subs||[]).map(stepSearch)].join(' ');
 function visible(){
   const q=query.trim().toLowerCase();
   let list=[...items.values()].filter(p=>filter==='all'?!gone(p.status):p.status===filter);
-  if(q)list=list.filter(p=>[p.name,p.blurb,p.notes,p.tags.join(' '),p.steps.map(s=>s.text).join(' ')].join(' ').toLowerCase().includes(q));
+  if(q)list=list.filter(p=>[p.name,p.blurb,p.notes,p.tags.join(' '),p.steps.map(stepSearch).join(' ')].join(' ').toLowerCase().includes(q));
   const by={
     order:(a,b)=>(a.archived-b.archived)||a.order-b.order,
     touched:(a,b)=>b.touched-a.touched,
@@ -876,20 +978,29 @@ function openDlg(id){
   $('#fname').value=draft.name;$('#fstatus').value=draft.status;$('#fblurb').value=draft.blurb;
   $('#ftags').value=draft.tags.join(', ');
   $('#flinks').value=draft.links.map(l=>l.url?(l.label&&l.label!==short(l.url)?l.label+' '+l.url:l.url):l.label).join('\n');
-  $('#fnotes').value=draft.notes;$('#fadd').value='';$('#fpri').value='p4';fmsg('');
+  $('#fnotes').value=draft.notes;$('#fadd').value='';$('#fpri').value='p4';$('#fdue').value='';$('#fadddesc').value='';$('#fadddesc').hidden=true;$('#faddnote').setAttribute('aria-expanded','false');fmsg('');
   $('#fsave').hidden=readOnly;$('#fdel').hidden=isNew||readOnly||backupMode;$('#taskrow').hidden=isNew;$('#topen').href=tdUrl();
-  for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.id==='fadd'||el.id==='fpri')&&draft.archived;
+  const addOff=readOnly||draft.archived;
+  for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.closest('.addbox')?draft.archived:false);
+  for(const el of dlg.querySelectorAll('.addbox button'))el.disabled=addOff;
   drawSteps();
   dlg.showModal();
   if(isNew)$('#fname').focus();else dlg.focus(); // not the name field: on a phone that pops up the keyboard
 }
 const canReorderSteps=()=>!readOnly&&!backupMode&&draft&&!isNew&&!draft.archived&&draft.steps.length>1;
+const canEditTasks=()=>!readOnly&&!backupMode&&draft&&!isNew&&!draft.archived;
+const EDIT_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+function drawStepNode(s,isTop,canDrag,canEdit){
+  return `<li class="${isTop?'step':'sub'}" data-${isTop?'step':'sub'}-item="${esc(s.id)}"><div class="srow">${isTop&&canDrag?`<button type="button" class="th" data-step-drag="${esc(s.id)}" aria-label="Move ${esc(mdText(s.text))}. Drag, or press the up and down arrow keys, to reorder"><span class="grip" aria-hidden="true"></span></button>`:''}<label>${tick(draft,s)}</label><div class="sbody" data-step-body="${esc(s.id)}"><span class="stxt">${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span>${s.desc?`<p class="sdesc">${md(s.desc)}</p>`:''}</div>${canEdit?`<button type="button" class="ghost sed" data-step-edit="${esc(s.id)}" aria-label="Edit task: ${esc(mdText(s.text))}" title="Edit task">${EDIT_SVG}</button>`:''}</div>${s.subs&&s.subs.length?`<ul class="subs">${s.subs.map(sub=>drawStepNode(sub,false,false,canEdit)).join('')}</ul>`:''}</li>`;
+}
 function drawSteps(){
   const list=$('#fsteps');
+  const canEdit=canEditTasks();
+  list.classList.toggle('can-edit',!!canEdit);
   if(!draft.steps.length){list.innerHTML='<li class="ro"><span>No open tasks.</span></li>';return}
   const fh=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#fsteps .th');
   const can=canReorderSteps();
-  list.innerHTML=draft.steps.map(s=>`<li class="ro" data-step-item="${esc(s.id)}">${can?`<button type="button" class="th" data-step-drag="${esc(s.id)}" aria-label="Move ${esc(mdText(s.text))}. Drag, or press the up and down arrow keys, to reorder"><span class="grip" aria-hidden="true"></span></button>`:''}<label>${tick(draft,s)}</label><span>${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span></li>`).join('');
+  list.innerHTML=draft.steps.map(s=>drawStepNode(s,true,can,canEdit)).join('');
   if(fh){const f=list.querySelector(`.th[data-step-drag="${CSS.escape(fh.dataset.stepDrag)}"]`);if(f)f.focus()}
 }
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'pd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -926,7 +1037,7 @@ function commitSteps(sid,newIds){
     })
     .then(()=>{if(--stepSaving)return;stepConfirmed.clear();refresh()});
 }
-const stepList=()=>$('#fsteps'), stepRows=()=>[...stepList().querySelectorAll('li[data-step-item]')];
+const stepList=()=>$('#fsteps'), stepRows=()=>[...stepList().querySelectorAll(':scope > li[data-step-item]')];
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.th');if(!h||e.button>0||!canReorderSteps())return;
   e.preventDefault();
@@ -963,13 +1074,28 @@ document.addEventListener('keydown',e=>{
   const t=draft.steps[to];
   stepSay(`${t?mdText(t.text):'Task'}: moved to position ${to+1} of ${list.length}.`);
 });
-$('#fadd').addEventListener('keydown',async e=>{
-  if(e.key!=='Enter')return;e.preventDefault();
-  const v=e.target.value.trim();if(!v||!draft||isNew||readOnly)return;
-  const inp=e.target,sid=draft.id;inp.disabled=true;
-  try{await todoist.addTask(sid,v,$('#fpri').value);inp.value='';$('#fpri').value='p4';touch(sid);await refresh()}
-  catch(err){fmsg('Couldn’t add that task: '+(err.message||'please try again'),true)}
-  inp.disabled=false;inp.focus();
+async function addTopTask(){
+  const inp=$('#fadd'),v=inp.value.trim();
+  if(!draft||isNew||readOnly||draft.archived)return;
+  if(!v){inp.focus();return}
+  const sid=draft.id,ctrls=['#fadd','#fpri','#fdue','#faddnote','#fadddesc','#faddbtn'].map(s=>$(s));
+  for(const el of ctrls)el.disabled=true;
+  try{
+    await todoist.addTask(sid,v,{pri:$('#fpri').value,due:$('#fdue').value,desc:$('#fadddesc').value.trim()});
+    inp.value='';$('#fpri').value='p4';$('#fdue').value='';$('#fadddesc').value='';$('#fadddesc').hidden=true;$('#faddnote').setAttribute('aria-expanded','false');
+    touch(sid);await refresh();
+  }catch(err){fmsg('Couldn’t add that task: '+(err.message||'please try again'),true)}
+  const off=readOnly||!draft||draft.archived;
+  for(const el of ctrls)el.disabled=off;
+  inp.focus();
+}
+$('#fadd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTopTask()}});
+$('#fdue').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTopTask()}});
+$('#faddbtn').addEventListener('click',addTopTask);
+$('#faddnote').addEventListener('click',()=>{
+  const desc=$('#fadddesc'),open=desc.hidden;
+  desc.hidden=!open;$('#faddnote').setAttribute('aria-expanded',String(open));
+  if(open)desc.focus();
 });
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();if(readOnly)return;
@@ -1034,7 +1160,96 @@ $('#dgo').addEventListener('click',async()=>{
   refresh();
 });
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!stepDrag&&!stepJustDragged)dlg.close()});
-dlg.addEventListener('close',()=>{if(stepDrag){stepDrag.li.classList.remove('drag');stepDrag=null}});
+dlg.addEventListener('close',()=>{if(stepDrag){stepDrag.li.classList.remove('drag');stepDrag=null}if(tdlg.open)tdlg.close()});
+
+/* ---------- edit task dialog (#tdlg) ---------- */
+const tdlg=$('#tdlg');
+let editTaskId='', editTaskOriginDue='', taskSaving=false;
+const tdmsg=(t,err)=>{const m=$('#tdstat');m.textContent=t||'';m.className='stat'+(err?' err':'')};
+const findTask=(sid,id)=>(tasksBy.get(sid)||[]).find(t=>t.id===id);
+const syncDueClr=()=>{$('#tdueclr').hidden=!$('#tdue').value};
+function drawTaskSubs(){
+  const raw=draft?(tasksBy.get(draft.id)||[]).map((t,i)=>({t,i})).filter(({t})=>t.parentId===editTaskId).sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i).map(({t})=>t):[];
+  $('#tsubsn').textContent=raw.length?`(${raw.length})`:'';
+  $('#tsubs').innerHTML=raw.length?raw.map(sub=>{
+    const s={id:sub.id,text:sub.content,pri:PRI[sub.priority]?sub.priority:'p4',due:sub.due||''};
+    return `<li class="sub"><div class="srow"><label>${tick(draft,s)}</label><div class="sbody"><span class="stxt">${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span>${sub.desc?`<p class="sdesc">${md(sub.desc)}</p>`:''}</div></div></li>`;
+  }).join(''):'<li class="ro"><span>No open subtasks.</span></li>';
+}
+function openTaskDlg(id){
+  if(!canEditTasks())return;
+  const t=findTask(draft.id,id);if(!t)return;
+  editTaskId=t.id;editTaskOriginDue=t.due||'';
+  const par=t.parentId?findTask(draft.id,t.parentId):null;
+  $('#tparent').hidden=!par;if(par)$('#tparent').textContent='Subtask of “'+mdText(par.content)+'”';
+  $('#tname').value=t.content;$('#tpri').value=PRI[t.priority]?t.priority:'p4';
+  $('#tdue').value=editTaskOriginDue;syncDueClr();
+  $('#tduehint').textContent=t.dueRecurring&&t.dueString?'Recurs: '+t.dueString:'';
+  $('#tdesc').value=t.desc||'';
+  $('#tsubadd').value='';$('#tsubpri').value='p4';$('#tsubdue').value='';tdmsg('');
+  drawTaskSubs();
+  tdlg.showModal();$('#tname').focus();
+}
+$('#fsteps').addEventListener('click',e=>{
+  if(!canEditTasks())return;
+  const ed=e.target.closest('[data-step-edit]');
+  if(ed){openTaskDlg(ed.dataset.stepEdit);return}
+  if(e.target.closest('a,input,label,button'))return;
+  const sel=window.getSelection&&window.getSelection();
+  if(sel&&String(sel).trim())return;
+  const body=e.target.closest('[data-step-body]');
+  if(body)openTaskDlg(body.dataset.stepBody);
+});
+$('#tdue').addEventListener('input',syncDueClr);
+$('#tdue').addEventListener('change',syncDueClr);
+$('#tdueclr').addEventListener('click',()=>{$('#tdue').value='';syncDueClr();$('#tdue').focus()});
+async function addSubtask(){
+  const inp=$('#tsubadd'),text=inp.value.trim();
+  if(!draft||!editTaskId||taskSaving||readOnly)return;
+  if(!text){inp.focus();return}
+  const sid=draft.id,ctrls=['#tsubadd','#tsubpri','#tsubdue','#tsubbtn'].map(s=>$(s));
+  for(const el of ctrls)el.disabled=true;
+  tdmsg('');
+  try{
+    await todoist.addTask(sid,text,{pri:$('#tsubpri').value,due:$('#tsubdue').value,parentId:editTaskId});
+    inp.value='';$('#tsubpri').value='p4';$('#tsubdue').value='';
+    touch(sid);await refresh();
+  }catch(err){tdmsg('Couldn’t add that subtask: '+(err.message||'please try again'),true)}
+  for(const el of ctrls)el.disabled=false;
+  inp.focus();
+}
+$('#tsubadd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSubtask()}});
+$('#tsubdue').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSubtask()}});
+$('#tsubbtn').addEventListener('click',addSubtask);
+$('#tform').addEventListener('submit',async e=>{
+  e.preventDefault();if(taskSaving||readOnly||!draft||!editTaskId)return;
+  const content=$('#tname').value.trim();
+  if(!content){$('#tname').focus();$('#tname').placeholder='Give it a name first';return}
+  const pri=$('#tpri').value||'p4',newDue=$('#tdue').value||'',desc=$('#tdesc').value.replace(/\r/g,'').trim();
+  const body={content,description:desc,priority:5-Number((pri||'p4').slice(1))};
+  if(newDue!==editTaskOriginDue){
+    if(newDue)body.due_date=newDue;
+    else body.due_string='no date';
+  }
+  taskSaving=true;$('#tsave').disabled=true;tdmsg('Saving to Todoist…');
+  try{
+    await todoist.updateTask(editTaskId,body);
+    touch(draft.id);
+    taskSaving=false;$('#tsave').disabled=false;
+    tdlg.close();
+    await refresh();
+  }catch(err){
+    taskSaving=false;$('#tsave').disabled=false;
+    tdmsg('Couldn’t save that task: '+(err.message||'please try again'),true);
+  }
+});
+$('#tcancel').addEventListener('click',()=>{if(!taskSaving)tdlg.close()});
+tdlg.addEventListener('click',e=>{if(e.target===tdlg&&!taskSaving)tdlg.close()});
+tdlg.addEventListener('cancel',e=>{if(taskSaving)e.preventDefault()});
+tdlg.addEventListener('close',()=>{
+  const id=editTaskId;editTaskId='';
+  if(dlg.open&&id){const b=$('#fsteps').querySelector(`.sed[data-step-edit="${CSS.escape(id)}"]`);if(b)b.focus()}
+});
 
 /* "Touched" lives in the description; refresh it at most once an hour */
 async function touch(id){
@@ -1048,7 +1263,9 @@ document.addEventListener('change',async e=>{
   if(readOnly){c.checked=false;return}
   const sid=c.dataset.pid,id=c.dataset.step;
   const list=tasksBy.get(sid)||[];const t=list.find(x=>x.id===id);if(!t)return;
-  tasksBy.set(sid,list.filter(x=>x.id!==id));rebuild();
+  const dropIds=new Set([id]);let added=true;
+  while(added){added=false;for(const x of list)if(x.parentId&&dropIds.has(x.parentId)&&!dropIds.has(x.id)){dropIds.add(x.id);added=true}}
+  tasksBy.set(sid,list.filter(x=>!dropIds.has(x.id)));rebuild();
   try{
     await todoist.closeTask(id);
     toast('Completed: '+mdText(t.content),async()=>{try{await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
