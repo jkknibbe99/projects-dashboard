@@ -210,6 +210,8 @@ function projectFrom(x){
 }
 async function start(id){
   const x=ideas.find(y=>y.id===id);if(!x||working)return;
+  const lim=api.activeLimitError&&api.activeLimitError();
+  if(lim){msg(lim,true);return}
   working=true;busy(id,true);msg('Starting “'+plain(x.content)+'”…');
   try{
     const name=plain(x.content).replace(/\s+/g,' ').trim().slice(0,120)||'New project';

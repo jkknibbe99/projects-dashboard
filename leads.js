@@ -28,6 +28,11 @@ let leads=[], leadsSection=null, all=false, busy=false;
 const openSum=new Set(); // ids of leads whose summary is expanded ("more"), kept across redraws
 const isMaybe=l=>l.labels.some(x=>x.toLowerCase()===MAYBE);
 const inBackup=()=>{const b=document.getElementById('blive');return !!b&&!b.hidden};
+function isLeadsEnabled(){
+  if(window.pdApi&&typeof window.pdApi.getSettings==='function')return window.pdApi.getSettings().leadsEnabled!==false;
+  try{const raw=get('pd-settings');if(raw){const j=JSON.parse(raw);if(j&&typeof j.leadsEnabled==='boolean')return j.leadsEnabled}}catch(e){}
+  return true;
+}
 const toast=(m,undo)=>{if(typeof window.pdToast==='function')window.pdToast(m,undo);else msg(m)};
 
 async function T(path,opts={}){
@@ -74,6 +79,7 @@ const sumHtml=s=>M().html(s);
 const ago=t=>{if(!t)return '';const d=Math.round((Date.now()-t)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
 
 async function load(){
+  if(!isLeadsEnabled()){draw();document.dispatchEvent(new Event('pd:leads-loaded'));return}
   if(busy||!token())return;busy=true;
   try{
     const ss=await pages('/sections?project_id='+encodeURIComponent(dashProject()));
@@ -106,7 +112,7 @@ function card(l){
 }
 function draw(){
   const box=$('#leads');if(!box)return;
-  box.hidden=!token()||!leadsSection||inBackup();
+  box.hidden=!isLeadsEnabled()||!token()||!leadsSection||inBackup();
   if(box.hidden)return;
   const fresh=leads.filter(l=>!isMaybe(l)), maybe=leads.filter(isMaybe);
   $('#ldn').textContent=[fresh.length&&fresh.length+' new',maybe.length&&maybe.length+' maybe'].filter(Boolean).join(' · ');
@@ -185,8 +191,15 @@ document.addEventListener('click',e=>{
 document.getElementById('ldmaybe')?.addEventListener('toggle',fit);
 document.addEventListener('pd:panel',fit); // index.html opened or closed a side panel
 {let r=0;window.addEventListener('resize',()=>{cancelAnimationFrame(r);r=requestAnimationFrame(fit)})}
+function onSettingsChange(){
+  if(!isLeadsEnabled()){draw();document.dispatchEvent(new Event('pd:leads-loaded'));return}
+  const wasHidden=$('#leads')?.hidden;
+  draw();
+  if(!leadsSection||wasHidden)load();
+}
+document.addEventListener('pd:settings',onSettingsChange);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
-window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load()});
+window.addEventListener('storage',e=>{if(e.key==='pd-todoist-token')load();if(e.key==='pd-settings')onSettingsChange()});
 document.addEventListener('submit',e=>{if(e.target.id==='sform')setTimeout(load,0)});
 {const b=document.getElementById('blive');if(b)new MutationObserver(()=>draw()).observe(b,{attributes:true,attributeFilter:['hidden']})} // backup viewer on/off
 draw();load();setInterval(load,POLL);

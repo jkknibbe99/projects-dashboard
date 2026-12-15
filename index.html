@@ -46,6 +46,8 @@ input[type=checkbox]:disabled{opacity:.35;cursor:default;border-style:dashed}
 
 /* ---------- header ---------- */
 .nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 18px;padding:12px 0 4px}
+.nava{display:flex;align-items:center;gap:8px;flex:none}
+.setbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0}
 .logo{font:400 30px/1 "Audiowide",sans-serif;letter-spacing:-2px;display:flex;align-items:baseline;gap:8px}
 .logo span:first-child{color:var(--ac)}.logo span:nth-child(2){color:var(--acm);margin-left:-8px}
 .logo small{font:inherit;font-size:13px;letter-spacing:0;color:#fff}
@@ -303,6 +305,65 @@ dialog:focus-visible{outline:none}
 .duerow button{flex:none}
 .subs-in{margin-bottom:4px}
 #itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
+#setdlg{width:min(500px,calc(100% - 20px))}
+.set-toggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-weight:400;padding:6px 0}
+.set-toggle input{margin-top:3px}
+.set-toggle span{display:grid;gap:2px}
+
+/* ---------- settings dialog (#setdlg) ---------- */
+const setdlg=$('#setdlg');
+let setSaving=false, setSkipFocus=false;
+function setmsg(t,err){const m=$('#setmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
+function setFormBusy(on){for(const el of ['#set-max-active','#set-leads','#set-td','#setcancel','#setsave'].map(s=>$(s)))el.disabled=on}
+function openSettings(){
+  $('#set-active-now').textContent=String([...items.values()].filter(x=>x.status==='active').length);
+  $('#set-max-active').value=String(settings.maxActiveProjects);
+  $('#set-leads').checked=!!settings.leadsEnabled;
+  setmsg('');setSkipFocus=false;
+  setdlg.showModal();setdlg.focus();
+}
+$('#open-settings').addEventListener('click',openSettings);
+$('#setcancel').addEventListener('click',()=>{if(!setSaving)setdlg.close()});
+$('#set-td').addEventListener('click',()=>{if(setSaving)return;setSkipFocus=true;setdlg.close();showSetup()});
+setdlg.addEventListener('click',e=>{if(e.target===setdlg&&!setSaving)setdlg.close()});
+setdlg.addEventListener('cancel',e=>{if(setSaving)e.preventDefault()});
+setdlg.addEventListener('close',()=>{if(!setSkipFocus)$('#open-settings').focus();setSkipFocus=false});
+$('#setform').addEventListener('submit',async e=>{
+  e.preventDefault();if(setSaving)return;
+  const raw=$('#set-max-active').value.trim();
+  if(!/^\d+$/.test(raw)){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
+  const n=Number(raw);
+  if(n<0||n>999){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
+  const payload={maxActiveProjects:n,leadsEnabled:$('#set-leads').checked};
+  setSaving=true;setFormBusy(true);setmsg('Saving…');
+  try{
+    const r=await fetch('api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(r.ok){
+      const j=await r.json().catch(()=>payload);
+      applySettings(j,true);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved.');
+      return;
+    }
+    if((r.status===404||r.status===405)&&!serverSettings){
+      applySettings(payload,false);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved in this browser only.');
+      return;
+    }
+    const err=await r.json().catch(()=>null);
+    setmsg((err&&err.error)||`Couldn’t save settings (${r.status}).`,true);
+  }catch(err){
+    if(!serverSettings){
+      applySettings(payload,false);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved in this browser only.');
+      return;
+    }
+    setmsg('Couldn’t reach the server to save settings.',true);
+  }
+  setSaving=false;setFormBusy(false);
+});
 
 /* ---------- toast ---------- */
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--acf);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
@@ -377,7 +438,10 @@ dialog:focus-visible{outline:none}
   <div class="nav">
     <div class="logo" aria-label="KNBTech"><span>KN</span><span>B</span><small>TECH</small></div>
     <div class="tt"><h1>Projects Dashboard</h1><p class="sub" id="sub">Loading your projects…</p></div>
-    <button class="btn" id="new" disabled>New project</button>
+    <div class="nava">
+      <button type="button" class="ghost setbtn" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+      <button class="btn" id="new" disabled>New project</button>
+    </div>
   </div>
 </div></header>
 <div class="pre" aria-hidden="true"><span></span></div>
@@ -617,6 +681,31 @@ dialog:focus-visible{outline:none}
     </div>
   </form>
 </dialog>
+<!-- Settings dialog -->
+<dialog id="setdlg" aria-labelledby="settitle" tabindex="-1">
+  <form id="setform" method="dialog" novalidate>
+    <div class="dh"><h2 id="settitle">Settings</h2></div>
+    <div class="db">
+      <label class="f">Max active projects
+        <small>Limit how many projects can be Active at once (currently <span id="set-active-now">0</span> active). Set to 0 for no limit.</small>
+        <input id="set-max-active" type="number" min="0" max="999" step="1" inputmode="numeric">
+      </label>
+      <div class="f">
+        <label class="set-toggle" for="set-leads">
+          <input type="checkbox" id="set-leads">
+          <span><b>Leads scanner &amp; panel</b><small>Show the Leads panel and allow the daily 7 AM Lead Finder scan to run.</small></span>
+        </label>
+      </div>
+      <div class="stat" id="setmsg" role="status"></div>
+    </div>
+    <div class="ft">
+      <button type="button" class="quiet" id="set-td">Todoist settings</button>
+      <span class="sp"></span>
+      <button type="button" class="quiet" id="setcancel">Cancel</button>
+      <button type="submit" class="btn" id="setsave">Save</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 
 <script>
@@ -647,7 +736,8 @@ const CHIP={all:'All',active:'Active',paused:'Paused',idea:'Planning',done:'Done
 const ONE={active:'Active',paused:'Paused',idea:'Planning',done:'Done',archived:'Archived'}; // what the page shows
 const SAVED={active:'Active',paused:'Paused',idea:'Idea',done:'Done',archived:'Archived'}; // what's written to Todoist: "Idea" is shown as Planning (unstarted ideas live in the Project ideas panel)
 const DAY=864e5, STALE=14, POLL=60000, UPN=6;
-const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs'};
+const K={token:'pd-todoist-token',project:'pd-todoist-project',prefs:'pd-prefs',settings:'pd-settings'};
+const DEFAULT_SETTINGS={maxActiveProjects:4,leadsEnabled:true};
 const MARK='**Projects Dashboard**';
 const PRI={p1:1,p2:2,p3:3,p4:4};
 /* "Project ideas" (and the older "$$$ …", "$$ …", "$ …" idea sections) belong to the Project ideas panel (ideas.js), not the project cards */
@@ -665,6 +755,43 @@ let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null, pollT=null;
 try{const p=JSON.parse(store.get(K.prefs)||'{}');if(p.filter in CHIP)filter=p.filter;if(['order','touched','status','name','tasks'].includes(p.sort))sort=p.sort}catch(e){}
 $('#sort').value=sort;
 const savePrefs=()=>store.set(K.prefs,JSON.stringify({filter,sort}));
+
+function normalizeSettings(raw){
+  const out={...DEFAULT_SETTINGS};
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return out;
+  if(typeof raw.maxActiveProjects==='number'&&Number.isInteger(raw.maxActiveProjects)&&raw.maxActiveProjects>=0&&raw.maxActiveProjects<=999)out.maxActiveProjects=raw.maxActiveProjects;
+  if(typeof raw.leadsEnabled==='boolean')out.leadsEnabled=raw.leadsEnabled;
+  return out;
+}
+let settings={...DEFAULT_SETTINGS}, serverSettings=false;
+try{const s=store.get(K.settings);if(s)settings=normalizeSettings(JSON.parse(s))}catch(e){}
+const saveLocalSettings=s=>store.set(K.settings,JSON.stringify(s));
+function applySettings(next,fromServer){
+  settings=normalizeSettings(next);
+  saveLocalSettings(settings);
+  if(typeof fromServer==='boolean')serverSettings=fromServer;
+  document.dispatchEvent(new CustomEvent('pd:settings',{detail:{...settings}}));
+}
+async function loadSettings(){
+  try{
+    const r=await fetch('api/settings',{cache:'no-store'});
+    if(!r.ok)return;
+    const j=await r.json();
+    if(j&&typeof j==='object'&&!Array.isArray(j)){
+      serverSettings=true;
+      const next=normalizeSettings(j);
+      const changed=next.maxActiveProjects!==settings.maxActiveProjects||next.leadsEnabled!==settings.leadsEnabled;
+      settings=next;saveLocalSettings(settings);
+      if(changed)document.dispatchEvent(new CustomEvent('pd:settings',{detail:{...settings}}));
+    }
+  }catch(e){}
+}
+function activeLimitError(excludingId=''){
+  if(!settings.maxActiveProjects)return '';
+  const cur=[...items.values()].filter(x=>x.status==='active'&&x.id!==excludingId).length;
+  if(cur>=settings.maxActiveProjects)return `You already have ${cur} active project${cur===1?'':'s'} (limit: ${settings.maxActiveProjects}). Pause or finish one first, or raise the limit in Settings.`;
+  return '';
+}
 
 /* ---------- helpers ---------- */
 const days=t=>{const a=new Date(t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);return Math.round((b-a)/DAY)};
@@ -774,6 +901,7 @@ const todoist={
 };
 /* shared with ideas.js (loaded after this script) */
 const pdApi=window.pdApi={T,pages,post,writeMeta,ideaKind,toast:(m,u)=>toast(m,u),refresh:()=>refresh(),last:null,
+  getSettings:()=>({...settings}),activeLimitError,
   /* for reorder.js */
   canReorder:()=>canReorder(),dragging:false,saving:0,
   setOrder:m=>{for(const s of sections)if(m.has(s.id))s.order=m.get(s.id);rebuild()}};
@@ -1111,6 +1239,10 @@ $('#form').addEventListener('submit',async e=>{
   const before=isNew?null:items.get(draft.id);
   const p={...draft,name,status:$('#fstatus').value,blurb:$('#fblurb').value.trim(),notes:$('#fnotes').value,
     tags:[...new Set($('#ftags').value.split(',').map(s=>s.trim()).filter(Boolean))],links:parseLinks($('#flinks').value),touched:Date.now()};
+  if(p.status==='active'&&(isNew||(before&&before.status!=='active'))){
+    const lim=activeLimitError(isNew?'':p.id);
+    if(lim){fmsg(lim,true);$('#fstatus').focus();return}
+  }
   $('#fsave').disabled=true;fmsg('Saving to Todoist…');
   try{
     if(isNew){
@@ -1281,6 +1413,61 @@ document.addEventListener('change',async e=>{
   refresh();
 });
 
+/* ---------- settings dialog (#setdlg) ---------- */
+const setdlg=$('#setdlg');
+let setSaving=false, setSkipFocus=false;
+function setmsg(t,err){const m=$('#setmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
+function setFormBusy(on){for(const el of ['#set-max-active','#set-leads','#set-td','#setcancel','#setsave'].map(s=>$(s)))el.disabled=on}
+function openSettings(){
+  $('#set-active-now').textContent=String([...items.values()].filter(x=>x.status==='active').length);
+  $('#set-max-active').value=String(settings.maxActiveProjects);
+  $('#set-leads').checked=!!settings.leadsEnabled;
+  setmsg('');setSkipFocus=false;
+  setdlg.showModal();setdlg.focus();
+}
+$('#open-settings').addEventListener('click',openSettings);
+$('#setcancel').addEventListener('click',()=>{if(!setSaving)setdlg.close()});
+$('#set-td').addEventListener('click',()=>{if(setSaving)return;setSkipFocus=true;setdlg.close();showSetup()});
+setdlg.addEventListener('click',e=>{if(e.target===setdlg&&!setSaving)setdlg.close()});
+setdlg.addEventListener('cancel',e=>{if(setSaving)e.preventDefault()});
+setdlg.addEventListener('close',()=>{if(!setSkipFocus)$('#open-settings').focus();setSkipFocus=false});
+$('#setform').addEventListener('submit',async e=>{
+  e.preventDefault();if(setSaving)return;
+  const raw=$('#set-max-active').value.trim();
+  if(!/^\d+$/.test(raw)){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
+  const n=Number(raw);
+  if(n<0||n>999){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
+  const payload={maxActiveProjects:n,leadsEnabled:$('#set-leads').checked};
+  setSaving=true;setFormBusy(true);setmsg('Saving…');
+  try{
+    const r=await fetch('api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(r.ok){
+      const j=await r.json().catch(()=>payload);
+      applySettings(j,true);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved.');
+      return;
+    }
+    if((r.status===404||r.status===405)&&!serverSettings){
+      applySettings(payload,false);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved in this browser only.');
+      return;
+    }
+    const err=await r.json().catch(()=>null);
+    setmsg((err&&err.error)||`Couldn’t save settings (${r.status}).`,true);
+  }catch(err){
+    if(!serverSettings){
+      applySettings(payload,false);
+      setSaving=false;setFormBusy(false);setdlg.close();
+      toast('Settings saved in this browser only.');
+      return;
+    }
+    setmsg('Couldn’t reach the server to save settings.',true);
+  }
+  setSaving=false;setFormBusy(false);
+});
+
 /* ---------- toast ---------- */
 function toast(msg,undo){
   $('#tmsg').textContent=msg;undoFn=undo;$('#tundo').hidden=!undo;$('#toast').hidden=false;
@@ -1326,10 +1513,16 @@ $('#new').addEventListener('click',()=>openDlg());
 $('#upmore').addEventListener('click',()=>{upAll=!upAll;render()});
 $('#q').addEventListener('input',e=>{query=e.target.value;render()});
 $('#sort').addEventListener('change',e=>{sort=e.target.value;savePrefs();render()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();if(!setdlg.open)loadSettings()}});
+window.addEventListener('storage',e=>{
+  if(e.key!==K.settings)return;
+  try{settings=normalizeSettings(JSON.parse(e.newValue||'{}'))}catch(err){settings={...DEFAULT_SETTINGS}}
+  document.dispatchEvent(new CustomEvent('pd:settings',{detail:{...settings}}));
+});
 window.addEventListener('pd:refresh',refresh); // leads.js asks for this after adding a project
 
 /* ---------- start ---------- */
+loadSettings();
 render();
 if(token){setStat('Connecting to Todoist…');refresh()}else{loaded=false;showSetup();$('#sub').textContent=''}
 pollT=setInterval(refresh,POLL);
