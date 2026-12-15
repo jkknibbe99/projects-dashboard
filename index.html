@@ -310,61 +310,6 @@ dialog:focus-visible{outline:none}
 .set-toggle input{margin-top:3px}
 .set-toggle span{display:grid;gap:2px}
 
-/* ---------- settings dialog (#setdlg) ---------- */
-const setdlg=$('#setdlg');
-let setSaving=false, setSkipFocus=false;
-function setmsg(t,err){const m=$('#setmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
-function setFormBusy(on){for(const el of ['#set-max-active','#set-leads','#set-td','#setcancel','#setsave'].map(s=>$(s)))el.disabled=on}
-function openSettings(){
-  $('#set-active-now').textContent=String([...items.values()].filter(x=>x.status==='active').length);
-  $('#set-max-active').value=String(settings.maxActiveProjects);
-  $('#set-leads').checked=!!settings.leadsEnabled;
-  setmsg('');setSkipFocus=false;
-  setdlg.showModal();setdlg.focus();
-}
-$('#open-settings').addEventListener('click',openSettings);
-$('#setcancel').addEventListener('click',()=>{if(!setSaving)setdlg.close()});
-$('#set-td').addEventListener('click',()=>{if(setSaving)return;setSkipFocus=true;setdlg.close();showSetup()});
-setdlg.addEventListener('click',e=>{if(e.target===setdlg&&!setSaving)setdlg.close()});
-setdlg.addEventListener('cancel',e=>{if(setSaving)e.preventDefault()});
-setdlg.addEventListener('close',()=>{if(!setSkipFocus)$('#open-settings').focus();setSkipFocus=false});
-$('#setform').addEventListener('submit',async e=>{
-  e.preventDefault();if(setSaving)return;
-  const raw=$('#set-max-active').value.trim();
-  if(!/^\d+$/.test(raw)){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
-  const n=Number(raw);
-  if(n<0||n>999){setmsg('Enter a whole number from 0 to 999.',true);$('#set-max-active').focus();return}
-  const payload={maxActiveProjects:n,leadsEnabled:$('#set-leads').checked};
-  setSaving=true;setFormBusy(true);setmsg('Saving…');
-  try{
-    const r=await fetch('api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(r.ok){
-      const j=await r.json().catch(()=>payload);
-      applySettings(j,true);
-      setSaving=false;setFormBusy(false);setdlg.close();
-      toast('Settings saved.');
-      return;
-    }
-    if((r.status===404||r.status===405)&&!serverSettings){
-      applySettings(payload,false);
-      setSaving=false;setFormBusy(false);setdlg.close();
-      toast('Settings saved in this browser only.');
-      return;
-    }
-    const err=await r.json().catch(()=>null);
-    setmsg((err&&err.error)||`Couldn’t save settings (${r.status}).`,true);
-  }catch(err){
-    if(!serverSettings){
-      applySettings(payload,false);
-      setSaving=false;setFormBusy(false);setdlg.close();
-      toast('Settings saved in this browser only.');
-      return;
-    }
-    setmsg('Couldn’t reach the server to save settings.',true);
-  }
-  setSaving=false;setFormBusy(false);
-});
-
 /* ---------- toast ---------- */
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--acf);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
 #toast[hidden]{display:none}

@@ -106,8 +106,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         origin = (self.headers.get("Origin") or "").strip()
         if origin:
-            host = (self.headers.get("Host") or "").strip().lower()
-            if not host or urllib.parse.urlsplit(origin).netloc.lower() != host:
+            origin_host = urllib.parse.urlsplit(origin).netloc.lower()
+            allowed_hosts = set()
+            for hdr in ("Host", "X-Forwarded-Host"):
+                val = (self.headers.get(hdr) or "").split(",")[0].strip().lower()
+                if val:
+                    allowed_hosts.add(val)
+            if not origin_host or origin_host not in allowed_hosts:
                 return False
         return True
 
