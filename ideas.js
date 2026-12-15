@@ -29,6 +29,8 @@ const tierOfName=n=>{const m=String(n||'').trim().match(/^\$+/);return m?TIERS[3
 const tierRank=t=>TIERS.includes(t)?3-TIERS.indexOf(t):0; // $$$ 3, $$ 2, $ 1, none 0
 const likeRank=t=>LIKES.includes(t)?3-LIKES.indexOf(t):0; // 👍👍👍 3, 👍👍 2, 👍 1, none 0
 const tagClass=(tag,base)=>TIERS.includes(tag)?`${base} tier t${tierRank(tag)}`:LIKES.includes(tag)?`${base} tier like t${likeRank(tag)}`:base;
+const THUMB_SVG='<svg class="thumb" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>';
+const tagHtml=tag=>LIKES.includes(tag)?THUMB_SVG.repeat(likeRank(tag)):esc(tag);
 function allTags(x){
   const raw=[...(x.labels||[]),...(x.legacy&&x.tier?[x.tier]:[])];
   const tiers=[],likes=[],rest=[],seen=new Set();
@@ -119,7 +121,7 @@ function row(x){
     <div class="idb"><b>${t.url?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${M().html(t.text,{links:false})} ↗</a>`:M().html(t.text)}</b>
       ${meta?`<small>${meta}</small>`:''}
       ${x.desc?`<p class="ldp">${M().html(x.desc.length>200?x.desc.slice(0,200)+'…':x.desc)}</p>`:''}
-      ${tags.length?`<div class="idtags">${tags.map(tag=>`<button type="button" class="${tagClass(tag,'idtag')}" data-idea-tag="${esc(tag)}" aria-pressed="${isTagFilter(tag)}" title="Filter by tag: ${esc(tag)}">${esc(tag)}</button>`).join('')}</div>`:''}</div>
+      ${tags.length?`<div class="idtags">${tags.map(tag=>{const tip=LIKE_LABEL[tag];const attrs=tip?`aria-label="Filter by ${esc(tip)}" title="Filter by ${esc(tip)}"`:`title="Filter by tag: ${esc(tag)}"`;return `<button type="button" class="${tagClass(tag,'idtag')}" data-idea-tag="${esc(tag)}" aria-pressed="${isTagFilter(tag)}" ${attrs}>${tagHtml(tag)}</button>`;}).join('')}</div>`:''}</div>
     ${ro?'':`<div class="ida"><button type="button" class="ghost ided" data-idea-edit="${esc(x.id)}" aria-label="Edit ${esc(plain(x.content))}" title="Edit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="ghost" data-idea-start="${esc(x.id)}">Start</button><button type="button" class="ldx" data-idea-x="${esc(x.id)}">Dismiss</button></div>`}
   </li>`;
 }
@@ -260,7 +262,7 @@ function renderPicks(){
   const chip=tag=>{
     const tip=LIKE_LABEL[tag];
     const attrs=tip?` aria-label="${esc(tip)}" title="${esc(tip)}"`:'';
-    return `<button type="button" class="${tagClass(tag,'idpick')}" data-id-pick="${esc(tag)}" aria-pressed="false"${attrs}>${esc(tag)}</button>`;
+    return `<button type="button" class="${tagClass(tag,'idpick')}" data-id-pick="${esc(tag)}" aria-pressed="false"${attrs}>${tagHtml(tag)}</button>`;
   };
   const sep='<span class="idsep" aria-hidden="true"></span>';
   box.innerHTML=TIERS.map(chip).join('')+sep+LIKES.map(chip).join('')+(custom.length?sep+custom.map(chip).join(''):'');
