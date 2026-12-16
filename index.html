@@ -230,10 +230,14 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;overflow-wrap:anywhere}
 .blurb{margin:0;color:var(--mute);font-size:20px}
 .prog{display:grid;gap:6px;font-size:17px;color:var(--mute)}
-.prog b{font-weight:700;color:#fff}
+.prog-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prog b{font-weight:700;color:#fff}.prog .pct{color:var(--act);font-variant-numeric:tabular-nums}
 .track{display:flex;gap:2px;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.track.full{width:100%;height:8px;border-radius:999px;background:rgba(255,255,255,.1)}
 .track i{display:block;height:100%}
+.track .fill{background:linear-gradient(90deg,var(--acf),var(--act));border-radius:999px;transition:width .25s ease}
 .track .p1{background:var(--warn)}.track .p2{background:var(--amber)}.track .p3{background:var(--ac)}.track .p4{background:#4d6b63}
+.progrow{display:flex;align-items:center;gap:8px;max-width:240px}.progrow input{min-width:0;flex:1}.pctunit{color:var(--mute);font-weight:400}
 .nx input{margin-top:3px}
 /* Reorder (logic in reorder.js): a grip at the top left of each card, only in the unfiltered Custom order view */
 .rh{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-10px 0 -10px -12px;padding:0;border:0;border-radius:12px;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -495,6 +499,14 @@ dialog:focus-visible{outline:none}
           <input id="fblurb" autocomplete="off" placeholder="What is it?">
         </label>
       </div>
+      <div class="f">
+        <label for="fprog">Progress <small id="fproghint">Auto from completed tasks, or set 0–100% manually</small></label>
+        <div class="progrow">
+          <input id="fprog" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="Auto">
+          <span class="pctunit" aria-hidden="true">%</span>
+          <button type="button" class="quiet" id="fprogauto" hidden>Auto</button>
+        </div>
+      </div>
       <div class="f" id="taskrow">
         <span>Tasks <a class="tdl" id="topen" target="_blank" rel="noopener">Open in Todoist ↗</a></span>
         <small>Tick to complete. Drag handles (or use arrow keys) to reorder. Click a task or Edit to set priority, due date, description, or subtasks.</small>
@@ -699,8 +711,10 @@ const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}}
 let token=store.get(K.token), projectId=store.get(K.project)||DEFAULT_PROJECT;
 let sections=[];           // {id,name,description,archived,order,updated}
 const tasksBy=new Map();   // section id -> open tasks {id,content,priority,due,parentId,order}
+const doneBy=new Map();    // section id -> Set<taskId> of completed top-level tasks
+const completedHist=new Map(); // projectId -> cached older 90d completed items
 const items=new Map();     // dashboard projects
-let loaded=false, readOnly=false, backupMode=false, authBad=false, failed=false, filter='all', query='', sort='order';
+let loaded=false, readOnly=false, backupMode=false, authBad=false, failed=false, completedLoaded=false, filter='all', query='', sort='order';
 let upAll=false, maxOpen=1; // Up next: show all, or the first UPN
 let draft=null, isNew=false, toastT=null, undoFn=null, retryFn=null, pollT=null;
 
@@ -784,7 +798,7 @@ function parseLink(l){
 const parseLinks=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(parseLink);
 function parseMeta(desc){
   const lines=String(desc||'').replace(/\r/g,'').split('\n');
-  const m={status:'active',blurb:'',tags:[],links:[],notes:'',touched:0};
+  const m={status:'active',blurb:'',progress:null,tags:[],links:[],notes:'',touched:0};
   if(!lines[0].trim().startsWith(MARK)){m.notes=lines.join('\n').trim();return m}
   const st=lines[0].match(/Status:\s*([A-Za-z]+)/i);
   if(st){const s=st[1].toLowerCase().replace(/s$/,'');m.status=s==='planning'?'idea':ORDER.includes(s)?s:'active'}
@@ -794,6 +808,7 @@ function parseMeta(desc){
     let x;
     if(sec==='notes'){notes.push(l);continue}
     if((x=l.match(/^Summary:\s*(.*)$/i))){m.blurb=x[1].trim();sec=null;continue}
+    if((x=l.match(/^Progress:\s*(\d{1,3})%?\s*$/i))){const v=Number(x[1]);if(v>=0&&v<=100)m.progress=v;sec=null;continue}
     if((x=l.match(/^Tags:\s*(.*)$/i))){m.tags=x[1].split(',').map(s=>s.trim()).filter(Boolean);sec=null;continue}
     if(/^Links:\s*$/i.test(l)){sec='links';continue}
     if(/^Notes:\s*$/i.test(l)){sec='notes';continue}
@@ -806,6 +821,7 @@ function parseMeta(desc){
 function writeMeta(p){
   const out=[`${MARK} · Status: ${SAVED[p.status]} · Touched: ${new Date(p.touched||Date.now()).toISOString().slice(0,16)}Z`];
   if(p.blurb)out.push('Summary: '+p.blurb.replace(/\n/g,' '));
+  if(typeof p.progress==='number'&&Number.isInteger(p.progress)&&p.progress>=0&&p.progress<=100)out.push(`Progress: ${p.progress}%`);
   if(p.tags.length)out.push('Tags: '+p.tags.join(', '));
   if(p.links.length){out.push('Links:');for(const l of p.links)out.push('- '+(l.url?(l.label&&l.label!==short(l.url)?l.label+': '+l.url:l.url):l.label))}
   if(p.notes.trim()){out.push('Notes:');out.push(p.notes.trim())}
@@ -828,7 +844,7 @@ async function pages(path){
   const out=[];let cursor=null;
   for(let i=0;i<25;i++){
     const j=await T(path+(path.includes('?')?'&':'?')+'limit=200'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
-    out.push(...((j&&(j.results||j.sections))||[]));
+    out.push(...((j&&(j.results||j.sections||j.items))||[]));
     cursor=j&&j.next_cursor;if(!cursor)break;
   }
   return out;
@@ -865,7 +881,19 @@ const task=(t,i)=>({id:String(t.id),content:String(t.content||''),desc:String(t.
   priority:'p'+(5-(Number(t.priority)||1)),due:t.due&&t.due.date?String(t.due.date).slice(0,10):'',
   dueRecurring:!!(t.due&&t.due.is_recurring),dueString:t.due&&t.due.string?String(t.due.string):'',
   order:t.child_order!=null?Number(t.child_order):i});
-function take(rawSections,rawTasks){
+const isoUtc=ms=>new Date(ms).toISOString().slice(0,19)+'Z';
+async function fetchCompleted(pid){
+  const now=Date.now();
+  const win=(since,until)=>pages(`/tasks/completed/by_completion_date?project_id=${encodeURIComponent(pid)}&since=${encodeURIComponent(isoUtc(since))}&until=${encodeURIComponent(isoUtc(until))}`);
+  let older=completedHist.get(pid);
+  const [recent,...hist]=await Promise.all([
+    win(now-90*DAY,now+DAY),
+    ...(older?[]:[win(now-180*DAY,now-90*DAY),win(now-270*DAY,now-180*DAY),win(now-360*DAY,now-270*DAY)])
+  ]);
+  if(!older){older=hist.flat();completedHist.set(pid,older)}
+  return [...recent,...older];
+}
+function take(rawSections,rawTasks,completedTasks=null){
   pdApi.last={sections:rawSections,tasks:rawTasks,projectId,readOnly:backupMode};
   document.dispatchEvent(new CustomEvent('pd:data',{detail:pdApi.last}));
   sections=rawSections.filter(s=>s&&s.id&&!s.is_deleted&&String(s.project_id||projectId)===projectId&&String(s.name||'').trim().toLowerCase()!=='leads'&&!ideaKind(s.name)).map(sec); // "Leads" is the Leads panel (leads.js), not a project
@@ -881,6 +909,24 @@ function take(rawSections,rawTasks){
     if(!x.sectionId)continue;
     if(!tasksBy.has(x.sectionId))tasksBy.set(x.sectionId,[]);tasksBy.get(x.sectionId).push(x);
   }
+  doneBy.clear();
+  if(Array.isArray(completedTasks)){
+    completedLoaded=true;
+    const seenDone=new Set();
+    for(const t of completedTasks){
+      if(!t||t.parent_id)continue;
+      const id=String(t.id||t.task_id||'');
+      if(!id||seenDone.has(id)||byId.has(id))continue;
+      if(String(t.project_id||projectId)!==projectId)continue;
+      const sid=t.section_id?String(t.section_id):'';
+      if(!sid)continue;
+      seenDone.add(id);
+      if(!doneBy.has(sid))doneBy.set(sid,new Set());
+      doneBy.get(sid).add(id);
+    }
+  }else{
+    completedLoaded=false;
+  }
 }
 
 let busy=false;
@@ -888,10 +934,15 @@ async function refresh(){
   if(!token||backupMode||busy||pdApi.dragging||pdApi.saving||stepDrag||stepSaving)return;
   busy=true;
   try{
-    const [act,arc,tasks]=await Promise.all([pages('/sections?project_id='+encodeURIComponent(projectId)),pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),pages('/tasks?project_id='+encodeURIComponent(projectId))]);
+    const [act,arc,tasks,comp]=await Promise.all([
+      pages('/sections?project_id='+encodeURIComponent(projectId)),
+      pages('/sections/archived?project_id='+encodeURIComponent(projectId)).catch(()=>[]),
+      pages('/tasks?project_id='+encodeURIComponent(projectId)),
+      fetchCompleted(projectId).catch(()=>null)
+    ]);
     if(pdApi.dragging||pdApi.saving||stepDrag||stepSaving){busy=false;return} // a card or task is moving: this may be the old order; refresh runs when saves are done
     const seen=new Set(act.map(s=>String(s.id)));
-    take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks);
+    take([...act,...arc.filter(s=>!seen.has(String(s.id))).map(s=>({...s,is_archived:true}))],tasks,comp);
     loaded=true;readOnly=false;authBad=false;failed=false;
     setStat('Live from Todoist · updated '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}));note('');
     rebuild();
@@ -931,10 +982,10 @@ function rebuild(){
   for(const s of sections){
     const m=parseMeta(s.description);
     if(s.archived&&m.status!=='archived')m.status='done';
-    items.set(s.id,{id:s.id,name:s.name,archived:s.archived,order:s.order,...m,touched:m.touched||s.updated,steps:stepsFor(s.id)});
+    items.set(s.id,{id:s.id,name:s.name,archived:s.archived,order:s.order,...m,touched:m.touched||s.updated,steps:stepsFor(s.id),doneCount:doneBy.has(s.id)?doneBy.get(s.id).size:0});
   }
   render();
-  if(dlg.open&&draft&&!isNew&&!stepDrag){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
+  if(dlg.open&&draft&&!isNew&&!stepDrag){const p=items.get(draft.id);if(p){draft.steps=p.steps;draft.doneCount=p.doneCount;drawSteps()}}
   if(tdlg.open&&editTaskId){if(!editTaskSid||!findTask(editTaskSid,editTaskId))tdlg.close();else drawTaskSubs()}
 }
 
@@ -956,12 +1007,25 @@ function visible(){
 /* drag to reorder (reorder.js): only where the cards on screen are all the open projects, in Todoist's order */
 const canReorder=()=>loaded&&!readOnly&&!backupMode&&!authBad&&sort==='order'&&filter==='all'&&!query.trim();
 const tick=(p,s)=>`<input type="checkbox" data-pid="${esc(p.id)}" data-step="${esc(s.id)}" aria-label="Complete: ${esc(mdText(s.text))}"${readOnly?' disabled':''}>`;
-/* open tasks as a bar split by priority; its length is relative to the busiest project */
+/* completion progress bar (auto from completed/open tasks, or manual 0-100% override), falling back to priority-split open tasks when completed history isn't loaded */
 function prog(p){
-  const open=p.steps.length,c={p1:0,p2:0,p3:0,p4:0};for(const s of p.steps)c[s.pri in c?s.pri:'p4']++;
+  const open=p.steps.length,done=p.doneCount||0,total=open+done,c={p1:0,p2:0,p3:0,p4:0};
+  for(const s of p.steps)c[s.pri in c?s.pri:'p4']++;
   const hi=['p1','p2','p3'].filter(k=>c[k]).map(k=>`${c[k]} ${k.toUpperCase()}`).join(', ');
-  const bar=open?`<div class="track" style="width:${Math.max(8,Math.round(open/maxOpen*100))}%" aria-hidden="true">${['p1','p2','p3','p4'].filter(k=>c[k]).map(k=>`<i class="${k}" style="flex:${c[k]}"></i>`).join('')}</div>`:'';
-  return `<div class="prog"><span><b>${open}</b> open task${open===1?'':'s'}${hi?' · '+hi:''}</span>${bar}</div>`;
+  const doneLeft=()=>`<b>${done}</b> of <b>${total}</b> done${open?` · ${open} left`:''}${hi?` (${hi})`:''}`;
+  const bar=pct=>`<div class="track full" role="progressbar" aria-label="Project completion" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i class="fill" style="width:${pct}%"></i></div>`;
+  if(p.progress!==null){
+    const pct=p.progress;
+    const left=done>0?doneLeft():open>0?`<b>${open}</b> open task${open===1?'':'s'}${hi?` · ${hi}`:''}`:'Progress';
+    return `<div class="prog"><div class="prog-h"><span>${left}</span><b class="pct">${pct}%</b></div>${bar(pct)}</div>`;
+  }
+  if((completedLoaded&&total>0)||(p.status==='done'&&total>0)){
+    const pct=Math.round(done/total*100);
+    return `<div class="prog"><div class="prog-h"><span>${doneLeft()}</span><b class="pct">${pct}%</b></div>${bar(pct)}</div>`;
+  }
+  if(p.status==='done'&&total===0)return '';
+  const track=open?`<div class="track" style="width:${Math.max(8,Math.round(open/maxOpen*100))}%" aria-hidden="true">${['p1','p2','p3','p4'].filter(k=>c[k]).map(k=>`<i class="${k}" style="flex:${c[k]}"></i>`).join('')}</div>`:'';
+  return `<div class="prog"><span><b>${open}</b> open task${open===1?'':'s'}${hi?' · '+hi:''}</span>${track}</div>`;
 }
 function card(p){
   const nx=nextStep(p),st=isStale(p),open=p.steps.length;
@@ -969,7 +1033,7 @@ function card(p){
     <div class="top">${canReorder()?`<button type="button" class="rh" data-reorder="${esc(p.id)}" aria-label="Move ${esc(p.name)}. Drag, or press the arrow keys, to change its place"><span class="grip" aria-hidden="true"></span></button>`:''}<span class="pill ${p.status}">${ONE[p.status]}</span><span class="when${st?' stale':''}">${st?'Quiet for '+days(p.touched)+' days':p.touched?'Touched '+ago(p.touched):''}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
-    ${gone(p.status)&&!open?'':prog(p)}
+    ${gone(p.status)&&!open&&!p.doneCount&&p.progress===null?'':prog(p)}
     ${nx&&!gone(p.status)?`<div class="nx"><label class="nxc">${tick(p,nx)}</label><span class="nxt" data-task-pid="${esc(p.id)}" data-task-id="${esc(nx.id)}">${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></div>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https?:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
@@ -1029,6 +1093,7 @@ $('#sform').addEventListener('submit',e=>{
   if(t){token=t;store.set(K.token,t)}
   authBad=false;failed=false;
   projectId=projectFrom($('#sproject').value)||DEFAULT_PROJECT;store.set(K.project,projectId===DEFAULT_PROJECT?'':projectId);
+  completedHist.clear();doneBy.clear();completedLoaded=false;
   $('#setup').hidden=true;loaded=false;items.clear();render();setStat('Connecting to Todoist…');refresh();
 });
 $('#scancel').addEventListener('click',()=>{$('#setup').hidden=true});
@@ -1050,7 +1115,7 @@ $('#bfile').addEventListener('change',async e=>{
     if(setdlg.open)setdlg.close();
   }catch(err){const msg='That file isn’t a Todoist backup from this dashboard.';if(setdlg.open)setmsg(msg,true);else toast(msg)}
 });
-function leaveBackup(){backupMode=false;readOnly=false;pdApi.last=null;document.dispatchEvent(new CustomEvent('pd:data',{detail:null}));$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
+function leaveBackup(){backupMode=false;readOnly=false;completedHist.clear();doneBy.clear();completedLoaded=false;pdApi.last=null;document.dispatchEvent(new CustomEvent('pd:data',{detail:null}));$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
 $('#blive').addEventListener('click',()=>{if(setSaving)return;leaveBackup();if(setdlg.open)setdlg.close()});
 
 /* ---------- dialog ---------- */
@@ -1061,14 +1126,20 @@ function openDlg(id){
   const p=id&&items.get(id);
   if(!p&&readOnly)return;
   isNew=!p;
-  draft=p?structuredClone(p):{id:'',name:'',status:'active',blurb:'',notes:'',tags:[],links:[],steps:[],touched:0,archived:false};
+  draft=p?structuredClone(p):{id:'',name:'',status:'active',blurb:'',progress:null,tags:[],links:[],notes:'',steps:[],doneCount:0,touched:0,archived:false};
   $('#fname').value=draft.name;$('#fstatus').value=draft.status;$('#fblurb').value=draft.blurb;
+  $('#fprog').value=draft.progress!=null?String(draft.progress):'';$('#fprogauto').hidden=!$('#fprog').value;
+  const totalTasks=draft.steps.length+(draft.doneCount||0);
+  $('#fproghint').textContent=!isNew&&completedLoaded&&totalTasks>0
+    ?`Auto: ${draft.doneCount||0} of ${totalTasks} tasks done (${Math.round((draft.doneCount||0)/totalTasks*100)}%). Leave blank for Auto, or enter 0–100%.`
+    :'Leave blank for Auto from tasks, or enter 0–100%.';
   $('#ftags').value=draft.tags.join(', ');
   $('#flinks').value=draft.links.map(l=>l.url?(l.label&&l.label!==short(l.url)?l.label+' '+l.url:l.url):l.label).join('\n');
   $('#fnotes').value=draft.notes;$('#fadd').value='';$('#fpri').value='p4';$('#fdue').value='';$('#fadddesc').value='';$('#fadddesc').hidden=true;$('#faddnote').setAttribute('aria-expanded','false');fmsg('');
   $('#fsave').hidden=readOnly;$('#fdel').hidden=isNew||readOnly||backupMode;$('#taskrow').hidden=isNew;$('#topen').href=tdUrl();
   const addOff=readOnly||draft.archived;
   for(const el of dlg.querySelectorAll('.db input:not([type=checkbox]),.db textarea,.db select'))el.disabled=readOnly||(el.closest('.addbox')?draft.archived:false);
+  $('#fprogauto').disabled=readOnly;
   for(const el of dlg.querySelectorAll('.addbox button'))el.disabled=addOff;
   drawSteps();
   dlg.showModal();
@@ -1184,12 +1255,22 @@ $('#faddnote').addEventListener('click',()=>{
   desc.hidden=!open;$('#faddnote').setAttribute('aria-expanded',String(open));
   if(open)desc.focus();
 });
+$('#fprog').addEventListener('input',()=>{$('#fprogauto').hidden=!$('#fprog').value});
+$('#fprogauto').addEventListener('click',()=>{$('#fprog').value='';$('#fprogauto').hidden=true;$('#fprog').focus()});
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();if(readOnly)return;
   const name=$('#fname').value.trim();
   if(!name){$('#fname').focus();$('#fname').placeholder='Give it a name first';return}
+  const progRaw=$('#fprog').value.trim();
+  let progress=null;
+  if(progRaw!==''){
+    if(!/^\d+$/.test(progRaw)||Number(progRaw)<0||Number(progRaw)>100){
+      fmsg('Progress must be a whole number from 0 to 100, or blank for Auto.',true);$('#fprog').focus();return;
+    }
+    progress=Number(progRaw);
+  }
   const before=isNew?null:items.get(draft.id);
-  const p={...draft,name,status:$('#fstatus').value,blurb:$('#fblurb').value.trim(),notes:$('#fnotes').value,
+  const p={...draft,name,status:$('#fstatus').value,blurb:$('#fblurb').value.trim(),progress,notes:$('#fnotes').value,
     tags:[...new Set($('#ftags').value.split(',').map(s=>s.trim()).filter(Boolean))],links:parseLinks($('#flinks').value),touched:Date.now()};
   if(p.status==='active'&&(isNew||(before&&before.status!=='active'))){
     const lim=activeLimitError(isNew?'':p.id);
@@ -1365,10 +1446,12 @@ document.addEventListener('change',async e=>{
   const list=tasksBy.get(sid)||[];const t=list.find(x=>x.id===id);if(!t)return;
   const dropIds=new Set([id]);let added=true;
   while(added){added=false;for(const x of list)if(x.parentId&&dropIds.has(x.parentId)&&!dropIds.has(x.id)){dropIds.add(x.id);added=true}}
-  tasksBy.set(sid,list.filter(x=>!dropIds.has(x.id)));rebuild();
+  tasksBy.set(sid,list.filter(x=>!dropIds.has(x.id)));
+  if(!backupMode&&!t.parentId){if(!doneBy.has(sid))doneBy.set(sid,new Set());doneBy.get(sid).add(t.id)}
+  rebuild();
   try{
     await todoist.closeTask(id);
-    toast('Completed: '+mdText(t.content),async()=>{try{await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
+    toast('Completed: '+mdText(t.content),async()=>{try{if(!backupMode&&!t.parentId&&doneBy.has(sid)){doneBy.get(sid).delete(t.id);rebuild()}await todoist.reopenTask(id);await refresh()}catch(err){note('Couldn’t reopen that task. '+(err.message||''))}});
     touch(sid);
   }catch(err){note('Couldn’t complete that task. '+(err.message||''))}
   refresh();

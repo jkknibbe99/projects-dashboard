@@ -5,7 +5,7 @@
 A dashboard for personal projects, built on Todoist and nothing else.
 
 - Each project is a **section** of one Todoist project ("Side Projects" by default). Its status, summary, tags, links and notes are stored in the section's description, starting with `**Projects Dashboard**`. A section without that line shows as Active.
-- Each section's open tasks are the project's tasks, shown in Todoist order and reorderable in the project dialog, with support for priorities, due dates, descriptions, and subtasks. Setting a project to **Done** archives the section.
+- Each section's open tasks are the project's tasks, shown in Todoist order and reorderable in the project dialog, with support for priorities, due dates, descriptions, and subtasks. Project cards also show a completion progress bar calculated automatically from completed vs. open tasks (or an optional manual 0–100% override in the project dialog). Setting a project to **Done** archives the section.
 - The page calls the Todoist API straight from the browser. Each device asks once for your Todoist API token and keeps it in that browser only.
 - Dashboard settings (gear button in the header) let you set **Max active projects** (default `4`, `0` for unlimited) and toggle **Leads scanner & panel** on or off (default on). `local/serve.py` saves them to `data/settings.json` via `/api/settings` (with browser `localStorage` as a cache/fallback).
 - An hourly backup runs in the private repo [projects-dashboard-backup](https://github.com/jkknibbe99/projects-dashboard-backup). If Todoist is down, use **Open a backup file** in Settings and pick `backup/todoist.json` from that repo.
