@@ -64,7 +64,7 @@ h1{font-size:30px;line-height:1.1;font-weight:700;margin:0}
 .chip[aria-pressed=true]{color:#fff;font-weight:700}
 
 /* ---------- layout ----------
-   .lay holds main (search bar, project grid, backup panel) and .side (Up next, Leads, Ideas).
+   .lay holds main (search bar, project grid) and .side (Up next, Leads, Ideas).
    Narrow screens: .side comes first as a stack of collapsed one-line panels, then the projects.
    Wide screens (1100px+): projects on the left, .side as a sticky right column that scrolls on its own. */
 .lay{display:flex;flex-direction:column}
@@ -258,9 +258,7 @@ h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;over
 .due{font-size:16px;color:var(--mute);white-space:nowrap}.due.late{color:var(--warn);font-weight:700}
 .tdl{font-weight:700;text-decoration:none}
 
-/* Backup panel */
-.bk{margin-bottom:64px}
-.bk p{margin:0 0 16px;font-size:20px;color:var(--mute);max-width:70ch}
+/* Backup & settings dialog buttons */
 .bkb{display:flex;flex-wrap:wrap;gap:10px}
 
 /* ---------- dialog ---------- */
@@ -308,10 +306,15 @@ dialog:focus-visible{outline:none}
 .duerow button{flex:none}
 .subs-in{margin-bottom:4px}
 #itext{font-size:14px;font-family:ui-monospace,Consolas,monospace!important}
-#setdlg{width:min(500px,calc(100% - 20px))}
+#setdlg{width:min(560px,calc(100% - 20px))}
 .set-toggle{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-weight:400;padding:6px 0}
 .set-toggle input{margin-top:3px}
 .set-toggle span{display:grid;gap:2px}
+.set-sec{border-top:1px solid var(--edge);padding-top:16px;margin-top:4px;display:grid;gap:10px}
+.set-sec h3{font-size:22px;line-height:1.2;margin:0;color:#fff}
+.set-note{margin:0;font-size:16px;line-height:1.45;color:var(--mute)}
+#bkinfo:empty{display:none}
+.bkb .ghost{font-size:17px;min-height:44px;padding:2px 14px 0}
 
 /* ---------- toast ---------- */
 #toast{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);background:var(--acf);color:#fff;padding:6px 8px 6px 20px;border-radius:15px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:9;font-size:20px;box-shadow:0 8px 25px rgba(0,0,0,.4)}
@@ -346,7 +349,6 @@ dialog:focus-visible{outline:none}
   .lay{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,30vw,460px);gap:24px;align-items:start}
   .off .lay,.failed .lay{display:block} /* setup and first-load errors: nothing for the side column to show */
   .side{order:0;position:sticky;top:0;max-height:calc(100vh - var(--hh,64px));max-height:calc(100dvh - var(--hh,64px));overflow-y:auto;overscroll-behavior:contain;padding:12px 6px 24px 4px;margin:0 -6px 0 -4px;gap:12px;scrollbar-width:thin;scrollbar-color:var(--acm) transparent}
-  .bk{margin-bottom:24px}
   .panel.pp{padding:0 18px}.pp:not(.shut){padding-bottom:18px}
   .side :is(.up,.ldl){grid-template-columns:minmax(0,1fr);gap:8px}
   .side :is(.up li,.ld){padding:12px 14px}
@@ -428,17 +430,6 @@ dialog:focus-visible{outline:none}
     <div class="tdmsg" id="tdmsg" hidden role="status"><span id="tdtext"></span><button type="button" class="ghost" id="tdbtn" hidden>Try again</button></div>
   </div>
   <div class="grid" id="grid"></div>
-  <section class="panel bk">
-    <h2>Todoist &amp; backup</h2>
-    <p>Each project here is a section of your Todoist project, and its details are kept in that section’s description. A GitHub Action saves a copy of your Todoist every hour to your private backup repository. If Todoist is ever down, open the newest backup file to see your projects read-only.</p>
-    <div class="bkb">
-      <label class="ghost" for="bfile">Open a backup file</label>
-      <input type="file" id="bfile" accept=".json,application/json" class="vh">
-      <button type="button" class="ghost" id="blive" hidden>Back to live Todoist</button>
-      <button type="button" class="ghost" id="bset">Todoist settings</button>
-    </div>
-    <p id="bkinfo"></p>
-  </section>
 </main>
 <aside class="side" aria-label="Up next, leads and ideas">
 <section class="panel pp nb" id="upnext">
@@ -647,10 +638,20 @@ dialog:focus-visible{outline:none}
           <span><b>Leads scanner &amp; panel</b><small>Show the Leads panel and allow the daily 7 AM Lead Finder scan to run.</small></span>
         </label>
       </div>
+      <div class="set-sec">
+        <h3>Todoist &amp; backup</h3>
+        <p class="set-note">Each project here is a section of your Todoist project, and its details are kept in that section’s description. A GitHub Action saves a copy of your Todoist every hour to your private backup repository. If Todoist is ever down, open the newest backup file to see your projects read-only.</p>
+        <div class="bkb">
+          <label class="ghost" for="bfile">Open a backup file</label>
+          <input type="file" id="bfile" accept=".json,application/json" class="vh">
+          <button type="button" class="ghost" id="blive" hidden>Back to live Todoist</button>
+          <button type="button" class="ghost" id="bset">Todoist settings</button>
+        </div>
+        <p class="set-note" id="bkinfo"></p>
+      </div>
       <div class="stat" id="setmsg" role="status"></div>
     </div>
     <div class="ft">
-      <button type="button" class="quiet" id="set-td">Todoist settings</button>
       <span class="sp"></span>
       <button type="button" class="quiet" id="setcancel">Cancel</button>
       <button type="submit" class="btn" id="setsave">Save</button>
@@ -896,7 +897,7 @@ async function refresh(){
     rebuild();
   }catch(e){
     if(e.code==='auth'){loaded=true;authBad=true;setStat('');note('');showSetup(e.message);render()}
-    else if(e.code==='down'){setStat(loaded?'Showing what was last loaded':'Couldn’t load from Todoist',true);note(e.message+' If it stays down, open your newest backup file below.',refresh);if(!loaded){loaded=true;readOnly=true;failed=true;render()}}
+    else if(e.code==='down'){setStat(loaded?'Showing what was last loaded':'Couldn’t load from Todoist',true);note(e.message+' If it stays down, open your newest backup file in Settings.',refresh);if(!loaded){loaded=true;readOnly=true;failed=true;render()}}
     else{setStat('Couldn’t load from Todoist',true);note((e.message||'Something went wrong.')+' Check the project link in Todoist settings.',()=>showSetup(),'Todoist settings');if(!loaded){loaded=true;readOnly=true;failed=true;render()}}
   }
   busy=false;
@@ -1004,7 +1005,7 @@ function render(){
   if(pdApi.dragging)return; // reorder.js is moving a card; it redraws on drop
   const g=$('#grid');
   if(off){g.innerHTML='';return}
-  if(bad){g.innerHTML='<div class="empty"><b>Couldn’t load your projects</b>Todoist didn’t answer. See the message above, or open your newest backup file below.</div>';return}
+  if(bad){g.innerHTML='<div class="empty"><b>Couldn’t load your projects</b>Todoist didn’t answer. See the message above, or open your newest backup file in Settings.</div>';return}
   if(!loaded){g.innerHTML='<div class="empty">Loading your projects from Todoist…</div>';return}
   if(!all.length){g.innerHTML=`<div class="empty"><b>No projects yet</b>Each section in your Todoist project shows up here.${readOnly?'':'<br><button type="button" class="btn" data-new>New project</button>'}</div>`;return}
   const list=visible();
@@ -1031,7 +1032,6 @@ $('#sform').addEventListener('submit',e=>{
   $('#setup').hidden=true;loaded=false;items.clear();render();setStat('Connecting to Todoist…');refresh();
 });
 $('#scancel').addEventListener('click',()=>{$('#setup').hidden=true});
-$('#bset').addEventListener('click',()=>showSetup());
 
 /* ---------- backup viewer ---------- */
 $('#bfile').addEventListener('change',async e=>{
@@ -1047,10 +1047,11 @@ $('#bfile').addEventListener('change',async e=>{
     setStat('Showing a backup · read-only',true);
     note(`This is your backup from ${at}. Changes are off while you’re viewing it.`,leaveBackup,'Back to live Todoist');
     $('#blive').hidden=false;$('#bkinfo').textContent='Viewing '+f.name+'.';
-  }catch(err){toast('That file isn’t a Todoist backup from this dashboard.')}
+    if(setdlg.open)setdlg.close();
+  }catch(err){const msg='That file isn’t a Todoist backup from this dashboard.';if(setdlg.open)setmsg(msg,true);else toast(msg)}
 });
 function leaveBackup(){backupMode=false;readOnly=false;pdApi.last=null;document.dispatchEvent(new CustomEvent('pd:data',{detail:null}));$('#blive').hidden=true;$('#bkinfo').textContent='';note('');loaded=false;render();refresh()}
-$('#blive').addEventListener('click',leaveBackup);
+$('#blive').addEventListener('click',()=>{if(setSaving)return;leaveBackup();if(setdlg.open)setdlg.close()});
 
 /* ---------- dialog ---------- */
 const dlg=$('#dlg');
@@ -1377,7 +1378,7 @@ document.addEventListener('change',async e=>{
 const setdlg=$('#setdlg');
 let setSaving=false, setSkipFocus=false;
 function setmsg(t,err){const m=$('#setmsg');m.textContent=t||'';m.className='stat'+(err?' err':'')}
-function setFormBusy(on){for(const el of ['#set-max-active','#set-leads','#set-td','#setcancel','#setsave'].map(s=>$(s)))el.disabled=on}
+function setFormBusy(on){for(const s of ['#set-max-active','#set-leads','#bset','#blive','#setcancel','#setsave']){const el=$(s);if(el)el.disabled=on}}
 function openSettings(){
   $('#set-active-now').textContent=String([...items.values()].filter(x=>x.status==='active').length);
   $('#set-max-active').value=String(settings.maxActiveProjects);
@@ -1387,7 +1388,7 @@ function openSettings(){
 }
 $('#open-settings').addEventListener('click',openSettings);
 $('#setcancel').addEventListener('click',()=>{if(!setSaving)setdlg.close()});
-$('#set-td').addEventListener('click',()=>{if(setSaving)return;setSkipFocus=true;setdlg.close();showSetup()});
+$('#bset').addEventListener('click',()=>{if(setSaving)return;setSkipFocus=true;if(setdlg.open)setdlg.close();showSetup()});
 setdlg.addEventListener('click',e=>{if(e.target===setdlg&&!setSaving)setdlg.close()});
 setdlg.addEventListener('cancel',e=>{if(setSaving)e.preventDefault()});
 setdlg.addEventListener('close',()=>{if(!setSkipFocus)$('#open-settings').focus();setSkipFocus=false});
