@@ -93,6 +93,7 @@ h2{font-size:clamp(30px,5vw,40px);line-height:1;font-weight:700;margin:0 0 16px;
 .up li{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--edge);border-radius:15px;padding:14px 16px}
 .up label{flex:none;padding:10px;margin:-9px -10px -10px}
 .up b{display:block;font-size:21px;line-height:1.25}
+.up b[data-task-id]{cursor:pointer;border-radius:6px}
 .up small{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:17px;color:var(--mute)}
 .up .pn{background:none;padding:10px 0;margin:-10px 0;border:0;min-height:0;font-size:inherit;font-weight:400;color:var(--act);text-decoration:underline;text-underline-offset:4px;border-radius:0;text-align:left}
 .q{font-style:normal;font-weight:700;color:var(--warn)}
@@ -241,7 +242,9 @@ h3{font-size:clamp(28px,4vw,34px);line-height:1.05;margin:0;font-weight:700;over
 .card.drag{border-color:var(--ac);box-shadow:0 8px 25px rgba(23,150,122,.3);position:relative;z-index:1}
 .card.drag .rh{cursor:grabbing;background:rgba(23,150,122,.18);color:var(--act)}
 .grid.rdrag .card{transform:none}
-.nx{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:20px;padding:10px;margin:-6px -10px;border-radius:10px;cursor:pointer}
+.nx{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:20px;padding:10px;margin:-6px -10px;border-radius:10px}
+.nx .nxc{flex:none;display:inline-flex;padding:10px;margin:-10px -6px -10px -10px;cursor:pointer}
+.nx .nxt{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;border-radius:8px;padding:4px 6px;margin:-4px -6px}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tags span{font-size:16px;font-weight:400;border:1px solid var(--ac);color:var(--act);padding:1px 12px 0;border-radius:999px}
 .links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:19px;overflow-wrap:anywhere}
 .links a{text-decoration:none;font-weight:700;padding:8px 0;margin:-8px 0}
@@ -325,7 +328,10 @@ dialog:focus-visible{outline:none}
   .quiet:hover,.ldx:hover{color:#fff}
   .hu:hover::after{transform:scaleX(1);transform-origin:left}
   .card:hover{transform:translateY(-5px);box-shadow:0 8px 25px rgba(23,150,122,.3);border-color:var(--line)}
-  .nx:hover{background:rgba(23,150,122,.12)}
+  .nx .nxt:hover{background:rgba(23,150,122,.14);color:#fff}
+  .up b[data-task-id]:hover{color:var(--act)}
+  body.ro .nx .nxt:hover{background:none;color:inherit}
+  body.ro .up b[data-task-id]:hover{color:inherit}
   .idh:not(:disabled):hover{background:rgba(23,150,122,.12)}.idh:not(:disabled):hover .grip{color:var(--act)}
   .idtag:hover,.idpick:hover{background:rgba(23,150,122,.15);color:#fff}
   .idtag.tier.t3:hover,.idpick.tier.t3[aria-pressed=true]:hover{background:var(--acf);filter:brightness(90%);color:#fff}
@@ -928,7 +934,7 @@ function rebuild(){
   }
   render();
   if(dlg.open&&draft&&!isNew&&!stepDrag){const p=items.get(draft.id);if(p){draft.steps=p.steps;drawSteps()}}
-  if(tdlg.open&&editTaskId){if(!draft||!findTask(draft.id,editTaskId))tdlg.close();else drawTaskSubs()}
+  if(tdlg.open&&editTaskId){if(!editTaskSid||!findTask(editTaskSid,editTaskId))tdlg.close();else drawTaskSubs()}
 }
 
 /* ---------- render ---------- */
@@ -963,7 +969,7 @@ function card(p){
     <h3>${esc(p.name)}</h3>
     ${p.blurb?`<p class="blurb">${esc(p.blurb)}</p>`:''}
     ${gone(p.status)&&!open?'':prog(p)}
-    ${nx&&!gone(p.status)?`<label class="nx">${tick(p,nx)}<span>${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></label>`:''}
+    ${nx&&!gone(p.status)?`<div class="nx"><label class="nxc">${tick(p,nx)}</label><span class="nxt" data-task-pid="${esc(p.id)}" data-task-id="${esc(nx.id)}">${priFlag(nx)}${md(nx.text)} ${dueLabel(nx.due)}</span></div>`:''}
     ${p.tags.length?`<div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
     ${p.links.length?`<div class="links">${p.links.map(l=>/^https?:\/\//i.test(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label||short(l.url))} ↗</a>`:`<span>${esc(l.label||l.url)}</span>`).join('')}</div>`:''}
   </article>`;
@@ -973,7 +979,7 @@ function render(){
   maxOpen=Math.max(1,...all.map(p=>p.steps.length));
   const n=s=>all.filter(p=>p.status===s).length;
   const off=!backupMode&&(!token||authBad), bad=!backupMode&&failed&&!all.length; // not connected / first load failed
-  document.body.classList.toggle('off',off);document.body.classList.toggle('failed',bad);
+  document.body.classList.toggle('off',off);document.body.classList.toggle('failed',bad);document.body.classList.toggle('ro',readOnly||backupMode);
   $('#new').disabled=!loaded||readOnly||off;
   $('.nb').hidden=!token&&!backupMode;
   if(loaded){
@@ -991,7 +997,7 @@ function render(){
   $('#up').innerHTML=!loaded?'<li>Loading…</li>':act.length?(upAll?act:act.slice(0,UPN)).map(p=>{
     const nx=nextStep(p),st=isStale(p);
     const meta=`<small><button class="pn" type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>${st?`<em class="q">quiet for ${days(p.touched)} days</em>`:''}${nx&&nx.due?dueLabel(nx.due):''}</small>`;
-    return nx?`<li><label>${tick(p,nx)}</label><div><b>${priFlag(nx)}${md(nx.text)}</b>${meta}</div></li>`
+    return nx?`<li><label>${tick(p,nx)}</label><div><b data-task-pid="${esc(p.id)}" data-task-id="${esc(nx.id)}">${priFlag(nx)}${md(nx.text)}</b>${meta}</div></li>`
       :`<li><div><b>No open tasks</b>${meta}</div></li>`;
   }).join(''):`<li><p class="upe">Nothing active. Set a project to Active and its top task lands here.</p></li>`;
 
@@ -1248,23 +1254,29 @@ dlg.addEventListener('close',()=>{if(stepDrag){stepDrag.li.classList.remove('dra
 
 /* ---------- edit task dialog (#tdlg) ---------- */
 const tdlg=$('#tdlg');
-let editTaskId='', editTaskOriginDue='', taskSaving=false;
+let editTaskSid='', editTaskId='', editTaskOriginDue='', editTaskReturnEl=null, taskSaving=false;
+function canEditProjectTask(sid){
+  if(readOnly||backupMode||!sid)return false;
+  const p=items.get(sid);
+  return !!p&&!p.archived;
+}
 const tdmsg=(t,err)=>{const m=$('#tdstat');m.textContent=t||'';m.className='stat'+(err?' err':'')};
 const findTask=(sid,id)=>(tasksBy.get(sid)||[]).find(t=>t.id===id);
 const syncDueClr=()=>{$('#tdueclr').hidden=!$('#tdue').value};
 function drawTaskSubs(){
-  const raw=draft?(tasksBy.get(draft.id)||[]).map((t,i)=>({t,i})).filter(({t})=>t.parentId===editTaskId).sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i).map(({t})=>t):[];
+  const p=editTaskSid?items.get(editTaskSid):null;
+  const raw=p?(tasksBy.get(editTaskSid)||[]).map((t,i)=>({t,i})).filter(({t})=>t.parentId===editTaskId).sort((a,b)=>(a.t.order-b.t.order)||a.i-b.i).map(({t})=>t):[];
   $('#tsubsn').textContent=raw.length?`(${raw.length})`:'';
   $('#tsubs').innerHTML=raw.length?raw.map(sub=>{
     const s={id:sub.id,text:sub.content,pri:PRI[sub.priority]?sub.priority:'p4',due:sub.due||''};
-    return `<li class="sub"><div class="srow"><label>${tick(draft,s)}</label><div class="sbody"><span class="stxt">${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span>${sub.desc?`<p class="sdesc">${md(sub.desc)}</p>`:''}</div></div></li>`;
+    return `<li class="sub"><div class="srow"><label>${tick(p,s)}</label><div class="sbody"><span class="stxt">${priFlag(s)}${md(s.text)} ${dueLabel(s.due)}</span>${sub.desc?`<p class="sdesc">${md(sub.desc)}</p>`:''}</div></div></li>`;
   }).join(''):'<li class="ro"><span>No open subtasks.</span></li>';
 }
-function openTaskDlg(id){
-  if(!canEditTasks())return;
-  const t=findTask(draft.id,id);if(!t)return;
-  editTaskId=t.id;editTaskOriginDue=t.due||'';
-  const par=t.parentId?findTask(draft.id,t.parentId):null;
+function openTaskDlg(id,sid=draft?draft.id:'',returnEl=null){
+  if(!canEditProjectTask(sid))return;
+  const t=findTask(sid,id);if(!t)return;
+  editTaskSid=sid;editTaskId=t.id;editTaskOriginDue=t.due||'';editTaskReturnEl=returnEl;
+  const par=t.parentId?findTask(sid,t.parentId):null;
   $('#tparent').hidden=!par;if(par)$('#tparent').textContent='Subtask of “'+mdText(par.content)+'”';
   $('#tname').value=t.content;$('#tpri').value=PRI[t.priority]?t.priority:'p4';
   $('#tdue').value=editTaskOriginDue;syncDueClr();
@@ -1289,9 +1301,9 @@ $('#tdue').addEventListener('change',syncDueClr);
 $('#tdueclr').addEventListener('click',()=>{$('#tdue').value='';syncDueClr();$('#tdue').focus()});
 async function addSubtask(){
   const inp=$('#tsubadd'),text=inp.value.trim();
-  if(!draft||!editTaskId||taskSaving||readOnly)return;
+  if(!canEditProjectTask(editTaskSid)||!editTaskId||taskSaving)return;
   if(!text){inp.focus();return}
-  const sid=draft.id,ctrls=['#tsubadd','#tsubpri','#tsubdue','#tsubbtn'].map(s=>$(s));
+  const sid=editTaskSid,ctrls=['#tsubadd','#tsubpri','#tsubdue','#tsubbtn'].map(s=>$(s));
   for(const el of ctrls)el.disabled=true;
   tdmsg('');
   try{
@@ -1306,7 +1318,8 @@ $('#tsubadd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 $('#tsubdue').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSubtask()}});
 $('#tsubbtn').addEventListener('click',addSubtask);
 $('#tform').addEventListener('submit',async e=>{
-  e.preventDefault();if(taskSaving||readOnly||!draft||!editTaskId)return;
+  e.preventDefault();if(taskSaving||!canEditProjectTask(editTaskSid)||!editTaskId)return;
+  const sid=editTaskSid;
   const content=$('#tname').value.trim();
   if(!content){$('#tname').focus();$('#tname').placeholder='Give it a name first';return}
   const pri=$('#tpri').value||'p4',newDue=$('#tdue').value||'',desc=$('#tdesc').value.replace(/\r/g,'').trim();
@@ -1318,7 +1331,7 @@ $('#tform').addEventListener('submit',async e=>{
   taskSaving=true;$('#tsave').disabled=true;tdmsg('Saving to Todoist…');
   try{
     await todoist.updateTask(editTaskId,body);
-    touch(draft.id);
+    touch(sid);
     taskSaving=false;$('#tsave').disabled=false;
     tdlg.close();
     await refresh();
@@ -1331,8 +1344,10 @@ $('#tcancel').addEventListener('click',()=>{if(!taskSaving)tdlg.close()});
 tdlg.addEventListener('click',e=>{if(e.target===tdlg&&!taskSaving)tdlg.close()});
 tdlg.addEventListener('cancel',e=>{if(taskSaving)e.preventDefault()});
 tdlg.addEventListener('close',()=>{
-  const id=editTaskId;editTaskId='';
+  const id=editTaskId,ret=editTaskReturnEl;
+  editTaskId='';editTaskSid='';editTaskReturnEl=null;
   if(dlg.open&&id){const b=$('#fsteps').querySelector(`.sed[data-step-edit="${CSS.escape(id)}"]`);if(b)b.focus()}
+  else if(ret&&ret.isConnected){const c=ret.closest('.card');if(ret.tabIndex>=0)ret.focus();else if(c)c.focus()}
 });
 
 /* "Touched" lives in the description; refresh it at most once an hour */
@@ -1448,6 +1463,12 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;savePrefs();render();return}
   if(e.target.closest('[data-new]')){openDlg();return}
   if(e.target.closest('a,input,label,#setup,.rh'))return;
+  const tk=e.target.closest('[data-task-id]');
+  if(tk){
+    const sel=window.getSelection&&window.getSelection();
+    if(sel&&String(sel).trim())return;
+    if(canEditProjectTask(tk.dataset.taskPid)){openTaskDlg(tk.dataset.taskId,tk.dataset.taskPid,tk);return}
+  }
   const o=e.target.closest('[data-open]');if(o)openDlg(o.dataset.open);
 });
 document.addEventListener('keydown',e=>{
